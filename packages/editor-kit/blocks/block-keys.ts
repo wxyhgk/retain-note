@@ -2,7 +2,7 @@ import { liftListItem } from '@milkdown/prose/schema-list';
 import { NodeSelection, Selection, TextSelection, type EditorState, type Transaction } from '@milkdown/prose/state';
 import { Fragment, type Node as ProseNode } from '@milkdown/prose/model';
 
-import { BlockRangeSelection, coveredRange, selectableBlock } from './block-range.ts';
+import { BlockRangeSelection, coveredRange, selectableBlock, widerInColumns } from './block-range.ts';
 import { containerBlock } from './containers.ts';
 
 /**
@@ -14,7 +14,8 @@ import { containerBlock } from './containers.ts';
  * - ⌘D puts a copy of it under it;
  * - `[] ` at the start of a paragraph makes it a to-do;
  * - ⌫ at the start of a list item makes it a line again;
- * - ⌘A selects the text of the block being written in, and pressed again everything;
+ * - ⌘A selects the text of the block being written in, and pressed again everything (in columns first the column's
+ *   blocks, then the columns);
  * - `[text](url)` typed makes a link.
  * The keys are bound in the RetainNote (src/retainnote/editor/block-key-plugins.ts). A block is what the margin and the block menu take as one: a list item,
  * a quote or a table whole, otherwise the block at the top of the page.
@@ -207,7 +208,8 @@ export function unlistAtStart(state: EditorState, dispatch?: Dispatch): boolean 
 /**
  * ⌘A: the text of the block being written in; if that is all selected already
  * (or there is none), every block, selected as blocks (as SiYuan has it), not
- * all the text highlighted.
+ * all the text highlighted. In a column, the column's blocks first (then,
+ * pressed on, the columns, then everything: block-range.ts).
  */
 export function selectTextblock(state: EditorState, dispatch?: Dispatch): boolean {
 	const { selection, doc } = state;
@@ -217,6 +219,11 @@ export function selectTextblock(state: EditorState, dispatch?: Dispatch): boolea
 	const start = $from.start();
 	const end = $from.end();
 	if (start === end || (selection.from === start && selection.to === end)) {
+		const column = widerInColumns(doc, $from.pos, $to.pos);
+		if (column) {
+			dispatch?.(state.tr.setSelection(column));
+			return true;
+		}
 		const all = doc.lastChild ? BlockRangeSelection.tryCreate(doc, 0, doc.content.size - doc.lastChild.nodeSize) : null;
 		if (!all) return false;
 		dispatch?.(state.tr.setSelection(all));

@@ -5,6 +5,7 @@ import { Decoration, DecorationSet, type EditorView } from '@milkdown/prose/view
 import { $prose } from '@milkdown/utils';
 
 import { BlockRangeSelection, coveredRange } from '@blog/editor-kit/blocks/block-range.ts';
+import { containerBlock } from '@blog/editor-kit/blocks/containers.ts';
 import { undoBoundary } from '@blog/editor-kit/undo-boundary.ts';
 import { pageLinked } from './page-line.ts';
 
@@ -184,7 +185,9 @@ export function takeOut(view: EditorView, blocks: HeldBlocks): boolean {
 	followed.delete(place);
 	if (!range) return false;
 	const cover = coveredRange(doc, range.from, range.to);
-	const tr = view.state.tr.deleteRange(cover.from, cover.to);
+	// The last blocks of a column: the column goes too.
+	const holder = containerBlock(doc.resolve(cover.from).parent.type.name);
+	const tr = holder?.takeOut?.(view.state.tr, cover.from, cover.to) ?? view.state.tr.deleteRange(cover.from, cover.to);
 	// The page emptied: an empty paragraph left to write in (as deleting every block leaves it).
 	if (!tr.doc.childCount && view.state.schema.nodes.paragraph) tr.insert(0, view.state.schema.nodes.paragraph.create());
 	const at = tr.mapping.map(cover.from, -1);

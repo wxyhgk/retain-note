@@ -91,6 +91,14 @@ export const tried = (page: Page): Locator => editor(page).locator(':scope > :no
 export async function selectTried(page: Page): Promise<void> {
 	const block = tried(page);
 	await block.scrollIntoViewIfNeeded();
+	// Columns whole: their own grip, over their right end (a block's handle is that of the block in the column).
+	const whole = block.locator('.columns-grip');
+	if (await whole.count()) {
+		await block.hover();
+		await whole.click();
+		await page.keyboard.press('Escape');
+		return;
+	}
 	const box = (await block.boundingBox())!;
 	const grip = page.locator('.milkdown-block-handle .operation-item').last();
 	// In from the margin, as a hand goes for it (over a video's own page no movement is told).

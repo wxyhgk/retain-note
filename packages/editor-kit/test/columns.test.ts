@@ -8,7 +8,10 @@ import { unified } from 'unified';
 import { Schema, type Node as ProseNode } from 'prosemirror-model';
 import { EditorState, NodeSelection } from 'prosemirror-state';
 
-import { addColumn, blockBeside, columnWidths, dropBeside, emptiedColumn, keptWidths, removeColumn, writeColumns } from '../blocks/columns-block.ts';
+import { planBlockEdit, planTurn, applyBlockEdit } from '../blocks/block-actions.ts';
+import { BlockRangeSelection, blockRangeKey, selectableBlock, widerInColumns } from '../blocks/block-range.ts';
+import { addColumn, blockBeside, columnBlocks, columnWidths, dropBeside, dropPastColumns, emptiedColumn, keptWidths, removeColumn, writeColumns } from '../blocks/columns-block.ts';
+import '../blocks/callout-block.ts';
 import { groupColumns } from '@blog/document/html-blocks.ts';
 
 type Node = { type: string; value?: string; children?: Node[] };
@@ -74,6 +77,9 @@ const schema = new Schema({
 		paragraph: { content: 'inline*', group: 'block' },
 		columns: { content: 'column{2,}', group: 'block', attrs: { widths: { default: null } } },
 		column: { content: 'block+', isolating: true },
+		callout: { content: 'block+', group: 'block' },
+		ordered_list: { content: 'list_item+', group: 'block', attrs: { order: { default: 1 } } },
+		list_item: { content: 'paragraph block*' },
 	},
 });
 const p = (text: string) => schema.nodes.paragraph.create(null, text ? schema.text(text) : null);
@@ -155,4 +161,107 @@ test('dragged out of a column as usual, the column left empty goes', () => {
 	assert.equal(outline(fixed.doc), '(乙 后 甲)');
 	// A drop that did not empty it: nothing.
 	assert.equal(emptiedColumn([before.tr.insertText('x', 1)], before, before), null);
+});
+
+const list = (order: number, ...items: string[]) => schema.nodes.ordered_list.create({ order }, items.map((text) => schema.nodes.list_item.create(null, p(text))));
+/** What is picked from the block holding `a` to the one holding `b` turned into columns. */
+function spread(document: ProseNode, a: string, b = a) {
+	const last = posOf(document, b);
+	const edit = planTurn(document, posOf(document, a), last + document.nodeAt(last)!.nodeSize, 'columns');
+	return edit && { doc: applyBlockEdit(document, edit), caret: edit.cursor };
+}
+
+test('转换成分栏: each block in a column of its own; one alone with an empty column beside it, the caret there', () => {
+	assert.equal(outline(spread(doc(p('前'), p('甲'), p(''), p('乙'), p('丙')), '甲', '丙')!.doc), '(前 columns(column(甲) column(乙) column(丙)))');
+	const alone = spread(doc(p('甲'), p('后')), '甲')!;
+	assert.equal(outline(alone.doc), '(columns(column(甲) column(∅)) 后)');
+	const $caret = alone.doc.resolve(alone.caret);
+	assert.deepEqual([$caret.parent.type.name, $caret.parent.content.size, $caret.index(1)], ['paragraph', 0, 1]);
+	// Of the handle's block, not what is selected.
+	assert.equal(outline(applyBlockEdit(doc(p('甲')), planBlockEdit(doc(p('甲')), 0, { type: 'turn', kind: 'columns' })!)), '(columns(column(甲) column(∅)))');
+});
+
+test('转换成分栏: more blocks than columns can be go in five, in order, as even as can be', () => {
+	const seven = doc(...'一二三四五六七'.split('').map(p));
+	assert.equal(outline(spread(seven, '一', '七')!.doc), '(columns(column(一 二) column(三 四) column(五) column(六) column(七)))');
+	assert.equal(outline(spread(doc(...'一二三四五六'.split('').map(p)), '一', '六')!.doc), '(columns(column(一 二) column(三) column(四) column(五) column(六)))');
+});
+
+test("转换成分栏: a list's items are blocks, numbered as they were; columns among them stay columns", () => {
+	const listed = doc(p('甲'), list(1, 'a', 'b'));
+	const made = planTurn(listed, 0, listed.content.size, 'columns')!;
+	const after = applyBlockEdit(listed, made);
+	assert.equal(outline(after), '(columns(column(甲) column(ordered_list(list_item(a))) column(ordered_list(list_item(b)))))');
+	assert.equal(after.firstChild!.child(2).firstChild!.attrs.order, 2);
+	// One of its items: the list parted round the columns.
+	assert.equal(outline(spread(doc(list(1, 'a', 'b', 'c')), 'b')!.doc), '(ordered_list(list_item(a)) columns(column(ordered_list(list_item(b))) column(∅)) ordered_list(list_item(c)))');
+	assert.equal(outline(spread(doc(p('前'), cols(null, col(p('左')), col(p('右'))), p('后')), '前', '后')!.doc), '(columns(column(前) column(左) column(右) column(后)))');
+});
+
+test('转换成分栏: not in columns; the blocks picked in a callout stay in it', () => {
+	assert.equal(spread(doc(cols(null, col(p('左')), col(p('右')))), '左'), null);
+	const callout = doc(schema.nodes.callout.create(null, [p('甲'), p('乙'), p('丙')]));
+	assert.equal(outline(spread(callout, '甲', '乙')!.doc), '(callout(columns(column(甲) column(乙)) 丙))');
+});
+
+test('columns taken apart: their blocks one after another, the empty ones left out', () => {
+	const blocks = columnBlocks(cols(null, col(p('甲'), list(1, 'a')), col(p('')), col(list(2, 'b'), p('乙'))));
+	assert.equal(outline(doc(...blocks)), '(甲 ordered_list(list_item(a) list_item(b)) 乙)');
+	assert.equal(outline(doc(...columnBlocks(cols(null, col(p('')), col(p('')))))), '(∅)');
+});
+
+test('selecting in columns: the block of the column, then its blocks, then the columns whole', () => {
+	const document = doc(p('前'), cols(null, col(p('左'), list(1, 'a')), col(p('右'))), p('后'));
+	const columnsPos = document.child(0).nodeSize;
+	const left = posOf(document, '左');
+	assert.equal(selectableBlock(document, left + 1)!.pos, left);
+	const column = widerInColumns(document, left + 1, left + 1)!;
+	assert.deepEqual([column.from, column.to], [columnsPos + 2, columnsPos + 1 + document.child(1).child(0).nodeSize - 1]);
+	const whole = widerInColumns(document, column.from, column.to)!;
+	assert.deepEqual([whole.from, whole.to], [columnsPos, columnsPos + document.child(1).nodeSize]);
+	assert.equal(widerInColumns(document, whole.from, whole.to), null);
+	// Between columns, the columns; never one column as a block.
+	assert.equal(selectableBlock(document, columnsPos + 1)!.node.type.name, 'columns');
+	// ↑ from the first block of a column, ↓ from the last: the columns whole, then out.
+	for (const [text, key] of [['左', 'ArrowUp'], ['右', 'ArrowDown']] as const) {
+		const state = EditorState.create({ doc: document, selection: BlockRangeSelection.tryCreate(document, posOf(document, text), posOf(document, text))! });
+		let next = state;
+		blockRangeKey(state, { key }, (tr) => (next = state.apply(tr)));
+		assert.equal(next.selection.from, columnsPos, key);
+		assert.equal(next.selection.to, columnsPos + document.child(1).nodeSize, key);
+	}
+});
+
+test('⌫ on all of a column takes the column; the others keep their shares', () => {
+	const remove = (document: ProseNode, text: string) => {
+		const state = EditorState.create({ doc: document, selection: BlockRangeSelection.tryCreate(document, posOf(document, text), posOf(document, text))! });
+		let after = state;
+		blockRangeKey(state, { key: 'Backspace' }, (tr) => (after = state.apply(tr)));
+		return after;
+	};
+	const three = remove(doc(cols([1.5, 1, 0.5], col(p('a')), col(p('b')), col(p('c')))), 'b');
+	assert.equal(outline(three.doc), '(columns[1.5,0.5](column(a) column(c)))');
+	assert.equal(three.selection.$from.parent.textContent, 'c');
+	const two = remove(doc(cols(null, col(p('a')), col(p('b'))), p('后')), 'b');
+	assert.equal(outline(two.doc), '(a 后)');
+	assert.equal(outline(remove(doc(cols(null, col(p('a'), p('x')), col(p('b')))), 'a').doc), '(columns(column(x) column(b)))');
+});
+
+test('columns dragged into columns go over or under them; onto themselves nowhere', () => {
+	const document = doc(cols(null, col(p('a')), col(p('b'))), p('中'), cols(null, col(p('c')), col(p('d'))));
+	const state = EditorState.create({ doc: document, selection: NodeSelection.create(document, 0) });
+	const last = document.content.size - document.lastChild!.nodeSize;
+	const slice = state.selection.content();
+	assert.equal(outline(dropPastColumns(state, last, 1, slice, state.selection).doc), '(中 columns(column(c) column(d)) columns(column(a) column(b)))');
+	assert.equal(outline(dropPastColumns(state, last, -1, slice, state.selection).doc), '(中 columns(column(a) column(b)) columns(column(c) column(d)))');
+	assert.equal(dropPastColumns(state, 0, 1, slice, state.selection).docChanged, false);
+});
+
+test('all of a column cut: the column goes, the others keep their shares, an empty one beside it stays', () => {
+	const document = doc(cols([1.5, 1, 0.5], col(p('a')), col(p('')), col(p('c'))));
+	const before = EditorState.create({ doc: document, selection: BlockRangeSelection.tryCreate(document, posOf(document, 'a'), posOf(document, 'a'))! });
+	const cut = before.tr.deleteSelection().setMeta('uiEvent', 'cut');
+	const after = before.apply(cut);
+	const fixed = emptiedColumn([cut], before, after);
+	assert.equal(outline((fixed ?? cut).doc), '(columns[1.33,0.67](column(∅) column(c)))');
 });

@@ -214,3 +214,202 @@ test('code, a widget and a chemistry block go beside a line, and a line beside t
 	expect((await dragAt(page, line('结尾段落。'), right(editor(page).locator('.science-block').first()))).line).toBe(true);
 	await expect(columns(page)).toHaveCount(3);
 });
+
+/** The columns' own grip, over their right end. */
+const grip = (page: Page) => columns(page).first().locator('..').locator('> .columns-tools .columns-grip');
+const menu = (page: Page) => page.locator('.milkdown-block-menu[data-show="true"]');
+const block = (page: Page, text: string) => editor(page).getByText(text, { exact: true });
+const wrap = (...held: string[]) => `<div class="columns">\n${held.map((text) => `<div>\n\n${text}\n\n</div>`).join('\n')}\n</div>`;
+const bodyFrom = (saved: string) => saved.slice(saved.indexOf('结尾段落。')).trimEnd();
+
+async function turnInto(page: Page, label: string) {
+	await menu(page).locator('[data-key="turn-into"]').hover();
+	await page.locator('.block-submenu .block-submenu-item', { hasText: label }).click();
+}
+
+test('四栏, 五栏 from the slash menu', async ({ page }) => {
+	await openRetainNote(page);
+	await block(page, '结尾段落。').click();
+	await page.keyboard.press('End');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('/fenlan');
+	const labels = page.locator('.milkdown-slash-menu .menu-groups [data-index] .menu-item-label');
+	await expect(labels).toHaveText(['两栏', '三栏', '四栏', '五栏']);
+	for (let index = 0; index < 'fenlan'.length; index += 1) await page.keyboard.press('Backspace');
+	await page.keyboard.type('col5');
+	await expect(labels).toHaveText(['五栏']);
+	await page.waitForTimeout(100);
+	await page.keyboard.press('Enter');
+	await expect(columns(page).locator('> .column')).toHaveCount(5);
+	await page.keyboard.type('一');
+	expect(bodyFrom(await save(page))).toBe(`结尾段落。\n\n${wrap('一', '', '', '', '').replaceAll('\n\n\n\n', '\n\n')}`);
+	await page.reload();
+	await expect(columns(page).locator('> .column')).toHaveCount(5);
+});
+
+test('blocks selected, 转换成 › 分栏: each in a column of its own; ⌘Z once, and they are as they were', async ({ page }) => {
+	appendToFixture('\n甲段。\n\n### 乙题\n\n- 丙项\n');
+	await openRetainNote(page);
+	await block(page, '甲段。').click();
+	await page.keyboard.press('Escape');
+	await page.keyboard.press('Shift+ArrowDown');
+	await page.keyboard.press('Shift+ArrowDown');
+	await page.keyboard.press('Shift+F10');
+	await turnInto(page, '分栏');
+	await expect(columns(page).locator('> .column')).toHaveText(['甲段。', '乙题', '丙项']);
+	expect(bodyFrom(await save(page))).toBe(`结尾段落。\n\n${wrap('甲段。', '### 乙题', '- 丙项')}`);
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(columns(page)).toHaveCount(0);
+	expect(bodyFrom(await save(page))).toBe('结尾段落。\n\n甲段。\n\n### 乙题\n\n- 丙项');
+
+	// One alone: it on the left, writing goes on in the empty one beside it.
+	await block(page, '甲段。').click();
+	await page.keyboard.press('Shift+F10');
+	await turnInto(page, '分栏');
+	await page.keyboard.type('旁边');
+	await expect(columns(page).locator('> .column')).toHaveText(['甲段。', '旁边']);
+});
+
+test('a block in a column turned by its menu: that block alone, not offered columns in columns', async ({ page }) => {
+	appendToFixture(`\n${TWO}`);
+	await openRetainNote(page);
+	await block(page, '左栏').click();
+	await page.keyboard.press('Escape');
+	await expect(editor(page).locator('.pm-block-range')).toHaveText(['左栏']);
+	await page.keyboard.press('Shift+F10');
+	await menu(page).locator('[data-key="turn-into"]').hover();
+	await expect(page.locator('.block-submenu .block-submenu-item', { hasText: '分栏' })).toHaveCount(0);
+	await page.locator('.block-submenu .block-submenu-item', { hasText: '标题 2' }).click();
+	expect(bodyFrom(await save(page))).toBe(`结尾段落。\n\n${TWO.replace('左栏', '## 左栏').trimEnd()}`);
+});
+
+test('the columns whole: their grip has their menu; 取消分栏 puts their blocks back in the page, undone in one', async ({ page }) => {
+	appendToFixture(`\n${TWO}\n尾段。\n`);
+	await openRetainNote(page);
+	await columns(page).scrollIntoViewIfNeeded();
+	await columns(page).hover();
+	await grip(page).click();
+	await expect(menu(page)).toBeVisible();
+	await expect(editor(page).locator('.columns-block')).toHaveClass(/pm-block-range/u);
+	await expect(menu(page).locator('.menu-groups')).toContainText('分栏');
+	await menu(page).getByText('取消分栏').click();
+	await expect(columns(page)).toHaveCount(0);
+	expect(bodyFrom(await save(page))).toBe('结尾段落。\n\n左栏\n\n右栏\n\n- 一\n- 二\n\n尾段。');
+	await page.keyboard.press('ControlOrMeta+z');
+	expect(bodyFrom(await save(page))).toBe(`结尾段落。\n\n${TWO}\n尾段。`);
+});
+
+test('⌘A pressed on in a column goes out a step at a time: its line, its column, the columns, the page', async ({ page }) => {
+	appendToFixture('\n<div class="columns">\n<div>\n\n甲\n\n乙\n\n</div>\n<div>\n\n丙\n\n</div>\n</div>\n\n尾段。\n');
+	await openRetainNote(page);
+	await block(page, '乙').click();
+	const picked = editor(page).locator('.pm-block-range');
+	await page.keyboard.press('ControlOrMeta+a');
+	await expect(picked).toHaveCount(0);
+	expect(await page.evaluate(() => getSelection()!.toString())).toBe('乙');
+	await page.keyboard.press('ControlOrMeta+a');
+	await expect(picked).toHaveText(['甲', '乙']);
+	await page.keyboard.press('ControlOrMeta+a');
+	await expect(picked).toHaveCount(1);
+	await expect(picked).toHaveClass(/columns-block/u);
+	await page.keyboard.press('ControlOrMeta+a');
+	expect(await picked.count()).toBeGreaterThan(3);
+
+	// ⌫ on a column's blocks takes the column; ⌘X too.
+	for (const key of ['Backspace', 'ControlOrMeta+x']) {
+		await block(page, '乙').click();
+		await page.keyboard.press('ControlOrMeta+a');
+		await page.keyboard.press('ControlOrMeta+a');
+		await expect(picked).toHaveText(['甲', '乙']);
+		await page.keyboard.press(key);
+		await expect(columns(page)).toHaveCount(0);
+		expect(bodyFrom(await save(page))).toBe('结尾段落。\n\n丙\n\n尾段。');
+		await page.keyboard.press('ControlOrMeta+z');
+		await expect(columns(page).locator('> .column')).toHaveCount(2);
+	}
+});
+
+test('⌘D, ⌘⇧↓ with the caret in a column: the block there, not the columns whole', async ({ page }) => {
+	appendToFixture('\n<div class="columns">\n<div>\n\n甲\n\n乙\n\n</div>\n<div>\n\n丙\n\n</div>\n</div>\n\n尾段。\n');
+	await openRetainNote(page);
+	await block(page, '甲').click();
+	await page.keyboard.press('ControlOrMeta+Shift+ArrowDown');
+	await expect(column(page, 0).locator('p')).toHaveText(['乙', '甲']);
+	await page.keyboard.press('ControlOrMeta+d');
+	await expect(column(page, 0).locator('p')).toHaveText(['乙', '甲', '甲']);
+	await expect(columns(page)).toHaveCount(1);
+});
+
+/** Drags by the columns' grip to what `to` gives, the events where the browser sends them. */
+async function dragColumns(page: Page, to: () => Promise<{ x: number; y: number }>) {
+	await columns(page).first().hover();
+	const held = grip(page);
+	const data = await page.evaluateHandle(() => new DataTransfer());
+	await held.dispatchEvent('dragstart', { dataTransfer: data });
+	const { x, y } = await to();
+	for (const type of ['dragover', 'dragover', 'drop']) {
+		await page.evaluate(([type, x, y, data]) => {
+			document.elementFromPoint(x as number, y as number)!.dispatchEvent(new DragEvent(type as string, { bubbles: true, cancelable: true, clientX: x as number, clientY: y as number, dataTransfer: data as DataTransfer }));
+		}, [type, x, y, data] as const);
+		if (type === 'dragover') await page.waitForTimeout(50);
+	}
+	await held.dispatchEvent('dragend', { dataTransfer: data }).catch(() => {});
+}
+
+test('the columns whole dragged by their grip: past a block; over other columns, over or under them, never in', async ({ page }) => {
+	appendToFixture(`\n${wrap('甲', '乙')}\n\n中段。\n\n${wrap('丙', '丁')}\n`);
+	await openRetainNote(page);
+	await columns(page).last().scrollIntoViewIfNeeded();
+	await dragColumns(page, async () => {
+		const box = (await block(page, '中段。').boundingBox())!;
+		return { x: box.x + 60, y: box.y + box.height - 3 };
+	});
+	expect(bodyFrom(await save(page))).toBe(`结尾段落。\n\n中段。\n\n${wrap('甲', '乙')}\n\n${wrap('丙', '丁')}`);
+	await dragColumns(page, async () => {
+		const box = (await block(page, '丁').boundingBox())!;
+		return { x: box.x + 20, y: box.y + box.height - 3 };
+	});
+	expect(bodyFrom(await save(page))).toBe(`结尾段落。\n\n中段。\n\n${wrap('丙', '丁')}\n\n${wrap('甲', '乙')}`);
+	await expect(page.locator('.list-drop-line')).toHaveCount(0);
+	await page.keyboard.press('ControlOrMeta+z');
+	expect(bodyFrom(await save(page))).toBe(`结尾段落。\n\n中段。\n\n${wrap('甲', '乙')}\n\n${wrap('丙', '丁')}`);
+});
+
+test('on a phone the columns are one under another, their gaps not dragged', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 800 });
+	appendToFixture(`\n${TWO}`);
+	await openRetainNote(page);
+	await columns(page).scrollIntoViewIfNeeded();
+	const [first, second] = [(await column(page, 0).boundingBox())!, (await column(page, 1).boundingBox())!];
+	expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
+	expect(second.width).toBe(first.width);
+	await page.mouse.move(first.x + first.width + 2, first.y + 8);
+	await expect(editor(page).locator('.columns-block')).not.toHaveClass(/is-over-gap/u);
+});
+
+test('the arrows go through the columns in order, and out; Tab on a column\'s first line does nothing', async ({ page }) => {
+	appendToFixture(`\n${wrap('甲', '乙')}\n\n尾段。\n`);
+	await openRetainNote(page);
+	/** The line the caret is in. */
+	const line = () => page.evaluate(() => {
+		const at = getSelection()!.anchorNode!;
+		return (at instanceof Element ? at : at.parentElement!).closest('p')?.textContent;
+	});
+	await block(page, '结尾段落。').click();
+	await page.keyboard.press('Home');
+	for (const next of ['甲', '乙', '尾段。']) {
+		await page.keyboard.press('ArrowDown');
+		await expect.poll(line).toBe(next);
+	}
+	for (const next of ['乙', '甲', '结尾段落。']) {
+		await page.keyboard.press('ArrowUp');
+		await expect.poll(line).toBe(next);
+	}
+	await block(page, '甲').click();
+	await page.keyboard.press('End');
+	await page.keyboard.press('ArrowRight');
+	await expect.poll(line).toBe('乙');
+	await page.keyboard.press('Tab');
+	await page.keyboard.type('接');
+	await expect(columns(page).locator('> .column')).toHaveText(['甲', '接乙']);
+});

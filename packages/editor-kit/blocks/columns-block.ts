@@ -1,11 +1,13 @@
-import type { MilkdownPlugin } from '@milkdown/ctx';
-import type { Fragment, Node as ProseNode, ResolvedPos, Slice } from '@milkdown/prose/model';
+import type { Ctx, MilkdownPlugin } from '@milkdown/ctx';
+import { Fragment, type Node as ProseNode, type ResolvedPos, type Slice } from '@milkdown/prose/model';
 import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from '@milkdown/prose/state';
 import type { EditorView, NodeView, ViewMutationRecord } from '@milkdown/prose/view';
 import { $nodeSchema, $prose, $remark, $view } from '@milkdown/utils';
 import { groupColumns } from '@blog/document/html-blocks.ts';
 import { t } from '@blog/i18n/index.mjs';
 
+import { joinLists } from './block-actions.ts';
+import { selectBlockForHandle } from './block-range.ts';
 import { registerContainer } from './containers.ts';
 import { hideSplitPill, NARROWEST_COLUMN_PX, showSplitPill, snapSplit } from './touches.ts';
 
@@ -35,16 +37,26 @@ import { hideSplitPill, NARROWEST_COLUMN_PX, showSplitPill, snapSplit } from './
  * right edge of another goes beside it: two columns, or one more column where
  * there are columns already. The gap between two columns is dragged to share
  * their width otherwise; ＋ at the right adds a column. A column left with
- * nothing in it (its blocks dragged away, or ⌫ at its start) goes; with one
- * column left, its blocks are put back in the article.
+ * nothing in it (its blocks dragged, cut or deleted, or ⌫ at its start) goes;
+ * with one column left, its blocks are put back in the article.
+ *
+ * The columns whole have a grip of their own, beside the ＋: a block's handle
+ * is that of the block in the column. Clicked, their menu; dragged, they go.
+ * ⌘A pressed on in a column comes to them too (block-range.ts).
  */
 
 export const COLUMNS_TYPE = 'columns';
 export const COLUMN_TYPE = 'column';
 
+/** What the columns need from the editor round them: the block menu, opened for the block at `pos` beside `anchor`. */
+export type ColumnsOptions = { openMenu?: (ctx: Ctx, pos: number, anchor: HTMLElement) => void };
+
+/** The grip's dots: gripVertical of packages/icons (tools/icon-copies.mjs). */
+const GRIP = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M7 4L10 4L10 7L7 7z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M14 4L17 4L17 7L14 7z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M7 10.5L10 10.5L10 13.5L7 13.5z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M14 10.5L17 10.5L17 13.5L14 13.5z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M7 17L10 17L10 20L7 20z" fill="currentColor" stroke="none" fill-rule="evenodd"/><path d="M14 17L17 17L17 20L14 20z" fill="currentColor" stroke="none" fill-rule="evenodd"/></svg>';
+
 // Columns side by side, each holding blocks one after another (containers.ts).
-registerContainer({ name: COLUMNS_TYPE, holds: 'side-by-side' });
-registerContainer({ name: COLUMN_TYPE, holds: 'stack' });
+registerContainer({ name: COLUMNS_TYPE, holds: 'side-by-side', spreads: { label: t('分栏'), around: columnsAround } });
+registerContainer({ name: COLUMN_TYPE, holds: 'stack', takeOut: removeBlocks });
 
 type MdastNode = { type: string; value?: string; width?: number | null; widths?: number[] | null; children?: MdastNode[] };
 type RemarkPlugin = ReturnType<Parameters<typeof $remark>[1]>;
@@ -111,7 +123,8 @@ export const columnSchema = $nodeSchema(COLUMN_TYPE, () => ({
 		match: (node) => node.type.name === COLUMN_TYPE,
 		runner: (state, node) => {
 			state.openNode(COLUMN_TYPE);
-			state.next(node.content);
+			// With nothing in it, nothing is written: an empty `<div>`, not the `<br />` an empty line is kept as.
+			if (!node.eq(node.type.createAndFill()!)) state.next(node.content);
 			state.closeNode();
 		},
 	},
@@ -195,8 +208,49 @@ export function blockBeside($pos: ResolvedPos): { pos: number; node: ProseNode; 
 	return { pos: $pos.before(depth), node, inColumn: depth > 1 };
 }
 
-/** The most columns side by side a drop makes. */
+/** The most columns side by side a drop, the slash menu or 转换成 makes. */
 export const MOST_COLUMNS = 5;
+
+const isBlank = (node: ProseNode) => node.type.name === 'paragraph' && node.content.size === 0;
+
+/**
+ * 转换成 › 分栏: each block in a column of its own, as Notion has it; a list's items are blocks, and columns among them
+ * are columns still. One block alone goes on the left, an empty column beside it to write in. More than MOST_COLUMNS:
+ * that many columns, as even as they can be, each holding blocks that follow one another, so that read column after
+ * column (on a phone, in another reader) they are in the order they were. Empty lines are left out.
+ */
+export function columnsAround(blocks: readonly ProseNode[]): { node: ProseNode; caret: number } | null {
+	const schema = blocks[0]?.type.schema;
+	const column = schema?.nodes[COLUMN_TYPE];
+	const columns = schema?.nodes[COLUMNS_TYPE];
+	const paragraph = schema?.nodes.paragraph;
+	if (!column || !columns || !paragraph) return null;
+	const parts: ProseNode[][] = [];
+	for (const block of blocks) {
+		if (block.type === columns) block.forEach((held) => void parts.push([...held.content.content]));
+		else if (['bullet_list', 'ordered_list'].includes(block.type.name)) {
+			// An item numbered as it was.
+			block.forEach((item, _offset, index) => void parts.push([block.type.create(block.attrs.order == null ? block.attrs : { ...block.attrs, order: Number(block.attrs.order) + index }, item)]));
+		} else parts.push([block]);
+	}
+	const filled = parts.filter((part) => !part.every(isBlank));
+	const alone = filled.length < 2;
+	while (filled.length < 2) filled.push([paragraph.create()]);
+	const count = Math.min(filled.length, MOST_COLUMNS);
+	const each = Math.floor(filled.length / count);
+	// The first columns have the ones over.
+	const starts = (index: number) => index * each + Math.min(index, filled.length % count);
+	const held = Array.from({ length: count }, (_, index) => filled.slice(starts(index), starts(index + 1)).flat());
+	const node = columns.create(null, held.map((part) => column.create(null, joinLists(part))));
+	return { node, caret: alone && parts.length ? node.child(0).nodeSize + 3 : 3 };
+}
+
+/** The blocks in the columns, one column's after another's, as they are out of them; what is empty left out. */
+export function columnBlocks(columns: ProseNode): ProseNode[] {
+	const blocks: ProseNode[] = [];
+	columns.forEach((column) => column.forEach((block) => void (isBlank(block) || blocks.push(block))));
+	return blocks.length ? joinLists(blocks) : [columns.type.schema.nodes.paragraph!.create()];
+}
 
 export type SideDrop = { pos: number; side: 'left' | 'right' };
 
@@ -252,15 +306,43 @@ export function dropBeside(state: EditorState, target: SideDrop, slice: Slice, s
 }
 
 /**
+ * Columns dragged (`slice`, from `source`) into the columns at `columnsPos`: over or under those, as columns are not put
+ * in columns by dragging. The state as it is where they are there already.
+ */
+export function dropPastColumns(state: EditorState, columnsPos: number, side: -1 | 1, slice: Slice, source: { from: number; to: number }, copy = false): Transaction {
+	const at = side < 0 ? columnsPos : columnsPos + state.doc.nodeAt(columnsPos)!.nodeSize;
+	const { tr } = state;
+	if (!copy && at >= source.from && at <= source.to) return tr;
+	tr.insert(at, slice.content);
+	if (!copy) removeBlocks(tr, tr.mapping.map(source.from, 1), tr.mapping.map(source.to, -1));
+	const end = (copy ? at : tr.mapping.slice(1).map(at, 1)) + slice.content.size;
+	return tr.setSelection(Selection.near(tr.doc.resolve(end), -1)).setMeta('uiEvent', 'drop').setMeta(columnsKey, 'beside').scrollIntoView();
+}
+
+/**
  * After a drop that took a column's blocks away (dragged out of it as
- * usual): the column left holding an empty line goes, as in Notion.
+ * usual), or a cut: the column left holding an empty line goes, as in Notion.
  */
 export function emptiedColumn(transactions: readonly Transaction[], before: EditorState, after: EditorState): Transaction | null {
-	if (!transactions.some((tr) => tr.getMeta('uiEvent') === 'drop' && !tr.getMeta(columnsKey))) return null;
+	if (!transactions.some((tr) => ['drop', 'cut'].includes(tr.getMeta('uiEvent')) && !tr.getMeta(columnsKey))) return null;
 	const { $from } = before.selection;
 	if ($from.parent.type.name !== COLUMN_TYPE || isEmpty($from.parent)) return null;
 	let pos = $from.before();
-	for (const tr of transactions) pos = tr.mapping.map(pos, 1);
+	let gone = false;
+	for (const tr of transactions) {
+		const moved = tr.mapping.mapResult(pos, 1);
+		pos = moved.pos;
+		gone ||= moved.deletedAfter;
+	}
+	// Taken whole already (one of three or more, by the editor's own deleting): the others keep their shares.
+	if (gone) {
+		const $gap = after.doc.resolve(pos);
+		const was = $from.node(-1);
+		const widths = columnWidths(was);
+		widths.splice($from.index(-1), 1);
+		if ($gap.parent.type.name !== COLUMNS_TYPE || $gap.parent.childCount !== widths.length || !was.attrs.widths) return null;
+		return after.tr.setNodeMarkup($gap.before(), undefined, { ...$gap.parent.attrs, widths: keptWidths(widths) });
+	}
 	const column = after.doc.nodeAt(pos);
 	if (column?.type.name !== COLUMN_TYPE || !isEmpty(column)) return null;
 	const $column = after.doc.resolve(pos);
@@ -322,12 +404,17 @@ const columnKeys = $prose(
 		}),
 );
 
+/** Where columns are drawn one under another (blocks.css; the blog's own, packages/ui/global.css). */
+const STACKED = '(max-width: 640px)';
+
 /** How near a block's right edge a drop puts the blocks beside it; and its left edge. */
 const EDGE_PX = 48;
 const LEFT_EDGE_PX = 24;
 
 /** The side of a block a drag at (x, y) is over, if near enough to one of its edges. */
 function sideAt(view: EditorView, x: number, y: number): (SideDrop & { line: DOMRect }) | null {
+	// On a phone columns are one under another (blocks.css): there is no beside.
+	if (window.matchMedia(STACKED).matches) return null;
 	const box = view.dom.getBoundingClientRect();
 	const found = view.posAtCoords({ left: Math.min(Math.max(x, box.left + 1), box.right - 1), top: y });
 	if (!found) return null;
@@ -351,6 +438,23 @@ function sideAt(view: EditorView, x: number, y: number): (SideDrop & { line: DOM
 	// The line: at the edge of the column the block is in, or of the block.
 	const where = target.inColumn && dom.parentElement?.classList.contains('column') ? dom.parentElement.getBoundingClientRect() : rect;
 	return { pos: target.pos, side, line: where };
+}
+
+/** The drag's columns over other columns (dropPastColumns): which, whether over or under them, and the box they are in. */
+function pastAt(view: EditorView, y: number, x: number): { pos: number; side: -1 | 1; box: DOMRect } | null {
+	const { dragging } = view;
+	if (!dragging || !holdsColumns(dragging.slice.content)) return null;
+	const target = view.root.elementFromPoint(x, y)?.closest('.columns-block');
+	if (!target || !view.dom.contains(target)) return null;
+	const $in = view.state.doc.resolve(view.posAtDOM(target, 0));
+	for (let depth = 1; depth <= $in.depth; depth += 1) {
+		if ($in.node(depth).type.name !== COLUMNS_TYPE) continue;
+		const dom = view.nodeDOM($in.before(depth));
+		if (!(dom instanceof HTMLElement)) return null;
+		const box = dom.getBoundingClientRect();
+		return { pos: $in.before(depth), side: y < box.top + box.height / 2 ? -1 : 1, box };
+	}
+	return null;
 }
 
 /** What dropping what is dragged at `at` does, if it goes beside the block there. */
@@ -392,9 +496,29 @@ const columnsDrop = $prose(() => {
 		// The usual line, between blocks, is not where these go.
 		view.dom.closest('.milkdown')?.classList.add('columns-side-drop');
 	};
+	/** The line over or under columns that columns are dragged into. */
+	let past: HTMLElement | null = null;
+	const showPast = (view: EditorView, at: ReturnType<typeof pastAt>) => {
+		if (!at) {
+			if (!past) return;
+			past.remove();
+			past = null;
+			if (!over) view.dom.closest('.milkdown')?.classList.remove('columns-side-drop');
+			return;
+		}
+		if (over) hide(view);
+		past ??= Object.assign(document.createElement('div'), { className: 'list-drop-line' });
+		if (!past.isConnected) document.body.append(past);
+		const { left, width, top, bottom } = at.box;
+		Object.assign(past.style, { left: `${left}px`, width: `${width}px`, top: `${at.side < 0 ? top - 4 : bottom + 2}px` });
+		view.dom.closest('.milkdown')?.classList.add('columns-side-drop');
+	};
 	// The upright line only where the drop would go beside (dropBeside): not beside the blocks dragged, nor beside full
 	// columns, where it would go between blocks after all.
 	const dragover = (view: EditorView, event: DragEvent) => {
+		const into = pastAt(view, event.clientY, event.clientX);
+		showPast(view, into);
+		if (into) return event.preventDefault();
 		const at = view.dragging ? sideAt(view, event.clientX, event.clientY) : null;
 		if (at && canDropBeside(view, at, copying(event))) {
 			show(view, at);
@@ -406,6 +530,19 @@ const columnsDrop = $prose(() => {
 	// before a block's own (code takes a drop as text).
 	const drop = (view: EditorView, event: DragEvent) => {
 		const dragging = view.dragging;
+		const into = pastAt(view, event.clientY, event.clientX);
+		showPast(view, null);
+		if (dragging && into) {
+			hide(view);
+			event.preventDefault();
+			event.stopPropagation();
+			view.dragging = null;
+			const dragged = (dragging as { node?: Selection }).node ?? view.state.selection;
+			const tr = dropPastColumns(view.state, into.pos, into.side, dragging.slice, dragged, copying(event));
+			if (tr.docChanged) view.dispatch(tr);
+			view.focus();
+			return;
+		}
 		const at = over ?? (dragging ? sideAt(view, event.clientX, event.clientY) : null);
 		hide(view);
 		if (!at) return;
@@ -424,11 +561,14 @@ const columnsDrop = $prose(() => {
 			handleDOMEvents: {
 				dragleave(view, event) {
 					const into = event.relatedTarget;
-					if (!(into instanceof Node) || !view.dom.contains(into)) hide(view);
+					if (into instanceof Node && view.dom.contains(into)) return false;
+					hide(view);
+					showPast(view, null);
 					return false;
 				},
 				dragend(view) {
 					hide(view);
+					showPast(view, null);
 					return false;
 				},
 			},
@@ -445,7 +585,10 @@ const columnsDrop = $prose(() => {
 				dragover(editorView, event);
 			};
 			const onDrop = (event: DragEvent) => drop(editorView, event);
-			const onEnd = () => dom.classList.remove('pm-dragging');
+			const onEnd = () => {
+				dom.classList.remove('pm-dragging');
+				showPast(editorView, null);
+			};
 			dom.addEventListener('dragover', onOver, true);
 			dom.addEventListener('drop', onDrop, true);
 			document.addEventListener('dragend', onEnd, true);
@@ -453,6 +596,7 @@ const columnsDrop = $prose(() => {
 			return {
 				destroy: () => {
 					hide(editorView);
+					showPast(editorView, null);
 					dom.removeEventListener('dragover', onOver, true);
 					dom.removeEventListener('drop', onDrop, true);
 					document.removeEventListener('dragend', onEnd, true);
@@ -470,8 +614,9 @@ const RESIZE_STRIP_PX = 8;
 const NARROWEST_PX = NARROWEST_COLUMN_PX;
 
 /**
- * Columns in the editor: drawn as a grid of their shares; ＋ at the right
- * adds an empty column; the gap between two is dragged to share their width
+ * Columns in the editor: drawn as a grid of their shares; over their right end a grip
+ * for the columns whole (their menu, or dragged) and ＋, which adds an empty
+ * column; the gap between two is dragged to share their width
  * otherwise (kept when let go). While the pointer is in a gap, block handles
  * are hidden (CSS, `columns-over-gap` on the editor's root, which a gap's
  * block, `is-over-gap`, puts there: not a `:has()` WebKit checks the whole
@@ -484,10 +629,12 @@ class ColumnsView implements NodeView {
 	private node: ProseNode;
 	private readonly view: EditorView;
 	private readonly getPos: () => number | undefined;
+	private readonly openMenu: (pos: number, anchor: HTMLElement) => void;
 	private readonly line: HTMLElement;
 	private resizing: { index: number; widths: number[] } | null = null;
 
-	constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined) {
+	constructor(openMenu: (pos: number, anchor: HTMLElement) => void, node: ProseNode, view: EditorView, getPos: () => number | undefined) {
+		this.openMenu = openMenu;
 		this.node = node;
 		this.view = view;
 		this.getPos = getPos;
@@ -498,16 +645,19 @@ class ColumnsView implements NodeView {
 		const add = document.createElement('button');
 		add.type = 'button';
 		add.className = 'columns-add';
-		add.contentEditable = 'false';
 		add.textContent = '+';
 		add.title = t('加一栏');
 		add.setAttribute('aria-label', t('加一栏'));
 		add.addEventListener('mousedown', (event) => event.preventDefault());
 		add.addEventListener('click', () => this.addColumn());
+		const tools = document.createElement('div');
+		tools.className = 'columns-tools';
+		tools.contentEditable = 'false';
+		tools.append(this.makeGrip(), add);
 		this.line = document.createElement('div');
 		this.line.className = 'columns-resize-line';
 		this.line.contentEditable = 'false';
-		this.dom.append(this.contentDOM, add, this.line);
+		this.dom.append(this.contentDOM, tools, this.line);
 		// Heard on the whole editor: the handle of a block in the column on the right sits over the gap.
 		this.root = (view.dom.parentElement ?? view.dom) as HTMLElement;
 		this.root.addEventListener('mousemove', this.onHover);
@@ -526,7 +676,7 @@ class ColumnsView implements NodeView {
 
 	stopEvent(event: Event): boolean {
 		const target = event.target as Element | null;
-		if (target?.closest?.('.columns-add')) return true;
+		if (target?.closest?.('.columns-tools')) return true;
 		return event.type.startsWith('mouse') && this.resizing !== null;
 	}
 
@@ -566,7 +716,7 @@ class ColumnsView implements NodeView {
 	 */
 	private gapAt(x: number, y: number): number | null {
 		const box = this.contentDOM.getBoundingClientRect();
-		if (y < box.top || y > box.bottom) return null;
+		if (y < box.top || y > box.bottom || window.matchMedia(STACKED).matches) return null;
 		const columns = this.columnElements();
 		for (let index = 0; index < columns.length - 1; index += 1) {
 			const left = columns[index]!.getBoundingClientRect().right;
@@ -651,10 +801,75 @@ class ColumnsView implements NodeView {
 		this.draw();
 	}
 
+	/** The columns' own grip: a click opens their menu, a drag moves them, as a block's handle does its block. */
+	private makeGrip(): HTMLElement {
+		const grip = document.createElement('div');
+		grip.className = 'columns-grip';
+		grip.draggable = true;
+		grip.tabIndex = 0;
+		grip.setAttribute('role', 'button');
+		grip.setAttribute('aria-haspopup', 'menu');
+		grip.setAttribute('aria-label', t('整个分栏'));
+		grip.title = t('整个分栏：拖动来移动，点一下打开菜单');
+		// Its press is its own, not the margin's (block-range-drag.ts).
+		grip.dataset.ownsPointer = '';
+		grip.innerHTML = GRIP;
+		const open = () => {
+			if (this.select()) this.openMenu(this.getPos()!, grip);
+		};
+		grip.addEventListener('click', open);
+		grip.addEventListener('contextmenu', (event) => {
+			event.preventDefault();
+			event.stopPropagation();
+			open();
+		});
+		grip.addEventListener('keydown', (event) => {
+			if (event.key !== 'Enter' && event.key !== ' ') return;
+			event.preventDefault();
+			open();
+		});
+		// Marked while the pointer is on it, as a block is from its handle.
+		grip.addEventListener('pointerenter', () => this.dom.classList.add('is-gripped'));
+		grip.addEventListener('pointerleave', () => this.dom.classList.remove('is-gripped'));
+		grip.addEventListener('dragstart', (event) => this.dragWhole(event));
+		grip.addEventListener('dragend', () => {
+			// The editor forgets a drag only when it began in it: as the handle's (after a drop that may still come).
+			const { dragging } = this.view;
+			setTimeout(() => {
+				if (this.view.dragging === dragging) this.view.dragging = null;
+			}, 50);
+		});
+		return grip;
+	}
+
+	/** The columns selected, as blocks are from their handle. */
+	private select(): boolean {
+		const pos = this.getPos();
+		if (pos === undefined || !this.view.editable) return false;
+		const { state } = this.view;
+		const selection = selectBlockForHandle(state, pos);
+		if (!selection) return false;
+		if (!selection.eq(state.selection)) this.view.dispatch(state.tr.setSelection(selection).setMeta('addToHistory', false));
+		return true;
+	}
+
+	private dragWhole(event: DragEvent): void {
+		if (!event.dataTransfer || !this.select()) return event.preventDefault();
+		this.dom.classList.remove('is-gripped');
+		const slice = this.view.state.selection.content();
+		const { dom, text } = this.view.serializeForClipboard(slice);
+		event.dataTransfer.effectAllowed = 'copyMove';
+		event.dataTransfer.clearData();
+		event.dataTransfer.setData('text/html', dom.innerHTML);
+		event.dataTransfer.setData('text/plain', text);
+		event.dataTransfer.setDragImage(this.contentDOM, 0, 0);
+		this.view.dragging = { slice, move: true };
+	}
+
 	private addColumn(): void {
 		const pos = this.getPos();
 		const paragraph = this.view.state.schema.nodes.paragraph;
-		if (pos === undefined || !paragraph) return;
+		if (pos === undefined || !paragraph || !this.view.editable) return;
 		const index = this.node.childCount;
 		const tr = addColumn(this.view.state.tr, pos, index, paragraph.create());
 		const start = columnStart(tr.doc.nodeAt(pos)!, pos, index);
@@ -663,8 +878,8 @@ class ColumnsView implements NodeView {
 	}
 }
 
-const columnsView = $view(columnsSchema.node, () => (node, view, getPos) => new ColumnsView(node, view, getPos));
+const columnsView = ({ openMenu }: ColumnsOptions) => $view(columnsSchema.node, (ctx) => (node, view, getPos) => new ColumnsView((pos, anchor) => openMenu?.(ctx, pos, anchor), node, view, getPos));
 
-export function columnsPlugins(): MilkdownPlugin[] {
-	return [columnsRemark, ...columnsSchema, ...columnSchema, columnsView, columnKeys, columnsDrop].flat();
+export function columnsPlugins(options: ColumnsOptions = {}): MilkdownPlugin[] {
+	return [columnsRemark, ...columnsSchema, ...columnSchema, columnsView(options), columnKeys, columnsDrop].flat();
 }

@@ -96,7 +96,7 @@
 - **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/e2e/slash-menu-empty.spec.ts`、`tests/e2e/editor-notion.spec.ts`、`tests/slash-search.test.ts`、`tests/e2e/block-later.spec.ts`
 
 ### 斜杠菜单里能插的块
-- **怎么用**：按 Notion 的顺序分组。基本：正文、标题 1–4、无序 / 有序列表、待办、折叠块、页面（新建子页面）、提示块、引用、表格、分割线、链接到页面；AI 写作；媒体：图片、文件（从电脑选任何文件，放进这篇的文件夹）、视频、网页书签、代码、嵌入；数据库；高级：目录、公式、两栏、三栏、模板，以及没有自己分组的插件块；行内公式。后面是插件自己的分组（化学……见 [plugins.md](plugins.md)）和插件命令，最后是对这一行做的：「创建副本」和各种颜色。
+- **怎么用**：按 Notion 的顺序分组。基本：正文、标题 1–4、无序 / 有序列表、待办、折叠块、页面（新建子页面）、提示块、引用、表格、分割线、链接到页面；AI 写作；媒体：图片、文件（从电脑选任何文件，放进这篇的文件夹）、视频、网页书签、代码、嵌入；数据库；高级：目录、公式、两栏到五栏、模板，以及没有自己分组的插件块；行内公式。后面是插件自己的分组（化学……见 [plugins.md](plugins.md)）和插件命令，最后是对这一行做的：「创建副本」和各种颜色。
 - **代码**：`src/retainnote/editor/block-slash-menu.ts`（`buildBlockSlashMenu`、`buildLineSlashMenu`、`addInlineFormulaItem`、`buildCommandSlashMenu`、`arrangeSlashMenu`）
 - **测试**：`tests/e2e/slash-menu.spec.ts`、`tests/e2e/blocks.spec.ts`、`tests/e2e/page-block.spec.ts`、`tests/e2e/templates.spec.ts`
 
@@ -123,7 +123,7 @@
 - **测试**　`tests/e2e/block-copy-menu.spec.ts`、`tests/e2e/block-clipboard.spec.ts`
 
 ### 转换成别的块
-- **怎么用**：直接按 ⌥⌘0 到 ⌥⌘8（Windows 是 Ctrl+Shift+0 到 8，和 Notion 一样）：正文、标题 1–3、待办、无序列表、有序列表、折叠块、代码，光标留在原来的字上，提示块、折叠块、分栏里只转光标所在的那一行；块菜单或工具条的「转换成」：正文、标题 1–4、无序 / 有序列表、待办、引用、代码、提示块、折叠块；选中几块一起转（比如变成一个列表），列表里只转那一项。
+- **怎么用**：直接按 ⌥⌘0 到 ⌥⌘8（Windows 是 Ctrl+Shift+0 到 8，和 Notion 一样）：正文、标题 1–3、待办、无序列表、有序列表、折叠块、代码，光标留在原来的字上，提示块、折叠块、分栏里只转光标所在的那一行；块菜单或工具条的「转换成」：正文、标题 1–4、无序 / 有序列表、待办、引用、代码、提示块、折叠块、分栏；选中几块一起转（比如变成一个列表，或每块一栏），列表里只转那一项。
 - **代码**：`packages/editor-kit/blocks/block-actions.ts`（`planTurn`、`turnKey`）、`src/retainnote/editor/turn-keys.ts`、`packages/editor-kit/blocks/containers.ts`
 - **测试**：`tests/e2e/editor-notion.spec.ts`、`tests/e2e/block-menu.spec.ts`、`packages/editor-kit/test/block-actions.test.ts`
 
@@ -138,7 +138,7 @@
 - **测试**：`tests/e2e/block-selected.spec.ts`
 
 ### ⌘A 先选这一块，再选全部
-- **怎么用**：⌘A 第一下选中这一块的文字，第二下把全部块选中（之后 ⌫ 清空整篇）。
+- **怎么用**：⌘A 第一下选中这一块的文字，第二下把全部块选中（在分栏里先选这一栏的块，再选整个分栏，然后才是全部；之后 ⌫ 清空整篇）。
 - **代码**：`packages/editor-kit/blocks/block-keys.ts`（`selectTextblock`）
 - **测试**：`tests/e2e/typing.spec.ts`、`tests/e2e/block-edges.spec.ts`
 
@@ -226,8 +226,8 @@
 - **测试**：`tests/e2e/blocks.spec.ts`、`tests/e2e/block-later.spec.ts`
 
 ### 分栏
-- **怎么用**：斜杠菜单「两栏」「三栏」，或把一块拖到另一块的左右边缘；拖中缝改宽度，接近一半一半时吸过去并显示 `50% · 50%`；「＋」加一栏；空的一栏按 ⌫ 去掉，只剩一栏时内容回到正文。文件里是 `<div class="columns">` 包着 Markdown。
-- **代码**：`packages/editor-kit/blocks/columns-block.ts`（`insertColumns`）、`packages/editor-kit/blocks/touches.ts`（`snapSplit`）
+- **怎么用**：斜杠菜单「两栏」到「五栏」（`/col4` 也行），或把一块拖到另一块的左右边缘，或选中几块「转换成 › 分栏」，每块一栏（列表的每一项算一块；超过五块时分成五栏，按原来的顺序尽量平均；只选一块时它在左边，右边空一栏接着写；栏里的块不再转分栏）；拖中缝改宽度，接近一半一半时吸过去并显示 `50% · 50%`；鼠标移上去，右上角有「⋮⋮」和「＋」：「＋」加一栏；「⋮⋮」是整个分栏的手柄，拖它移动，点它打开菜单（副本、上移、下移、删除，「取消分栏」把里面的块按顺序放回正文）。整个分栏拖到别的分栏上时放在它上面或下面，不放进栏里。空的一栏按 ⌫ 去掉，选中一栏的全部块删除或剪切也去掉这一栏，只剩一栏时内容回到正文。手机宽度（640px 以下）一栏接一栏往下排，和博客一样。文件里是 `<div class="columns">` 包着 Markdown。
+- **代码**：`packages/editor-kit/blocks/columns-block.ts`（`insertColumns`、`columnsAround`、`columnBlocks`）、`packages/editor-kit/blocks/touches.ts`（`snapSplit`）
 - **测试**：`tests/e2e/columns.spec.ts`、`tests/e2e/editor-touches.spec.ts`、`packages/editor-kit/test/columns.test.ts`
 
 ## 公式

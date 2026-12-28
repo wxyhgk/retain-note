@@ -2,6 +2,8 @@ import type { Node as ProseNode } from '@milkdown/prose/model';
 import { Selection, SelectionRange, TextSelection, type EditorState } from '@milkdown/prose/state';
 import type { Mappable } from '@milkdown/prose/transform';
 
+import { containerBlock } from './containers.ts';
+
 function topBlock(doc: ProseNode, pos: number): { pos: number; node: ProseNode } | null {
 	if (!doc.childCount) return null;
 	const clamped = Math.max(0, Math.min(pos, doc.content.size));
@@ -16,6 +18,9 @@ function topBlock(doc: ProseNode, pos: number): { pos: number; node: ProseNode }
 
 const LIST = new Set(['bullet_list', 'ordered_list']);
 
+/** Holds blocks across the page (columns): what is in it is one of its columns, not a block to be picked. */
+const sideBySide = (node: ProseNode): boolean => containerBlock(node.type.name)?.holds === 'side-by-side';
+
 export type BlockSpan = {
 	from: number;
 	to: number;
@@ -26,13 +31,15 @@ export type BlockSpan = {
 /**
  * The block a pointer is aiming at. List items and quotes stay whole; a
  * block at its own start (as a handle names it) is that block, in a quote
- * too. Anywhere else, the block is the top-level node.
+ * too. In a column, the block of it; between columns, the columns whole.
+ * Anywhere else, the block is the top-level node.
  */
 export function selectableBlock(doc: ProseNode, pos: number): { pos: number; node: ProseNode } | null {
 	if (!doc.childCount) return null;
 	const clamped = Math.max(0, Math.min(pos, doc.content.size));
 	const $at = doc.resolve(clamped);
 	const after = $at.nodeAfter;
+	if ($at.depth && sideBySide($at.parent)) return { pos: $at.before($at.depth), node: $at.parent };
 	if (after && LIST.has(after.type.name) && after.firstChild) {
 		return { pos: clamped + 1, node: after.firstChild };
 	}
@@ -54,9 +61,25 @@ export function selectableBlock(doc: ProseNode, pos: number): { pos: number; nod
 		if (name === 'list_item' || name === 'blockquote' || name === 'table') {
 			return { pos: $pos.before(depth), node };
 		}
+		if (sideBySide(node) || (depth >= 2 && sideBySide($pos.node(depth - 2)))) return { pos: $pos.before(depth), node };
 	}
 	if ($pos.depth >= 1) return { pos: $pos.before(1), node: $pos.node(1) };
 	return topBlock(doc, clamped);
+}
+
+/** The blocks holding `a` and `b` in the column both are in, if they are; else at the top of the page. */
+function besideEachOther(doc: ProseNode, a: number, b: number): [ReturnType<typeof topBlock>, ReturnType<typeof topBlock>] {
+	const $a = doc.resolve(a);
+	const $b = doc.resolve(b);
+	let depth = $a.sharedDepth(b);
+	while (depth > 0 && !sideBySide($a.node(depth - 1))) depth -= 1;
+	if (!depth) return [topBlock(doc, a), topBlock(doc, b)];
+	const at = ($pos: typeof $a) => {
+		const pos = $pos.depth > depth ? $pos.before(depth + 1) : $pos.pos;
+		const node = doc.nodeAt(pos);
+		return node && { pos, node };
+	};
+	return [at($a), at($b)];
 }
 
 /** Inclusive block span. A drag that crosses a list boundary selects the whole list. */
@@ -67,8 +90,7 @@ export function blockSpan(doc: ProseNode, anchorPos: number, headPos: number): B
 	const $anchor = doc.resolve(anchor.pos);
 	const $head = doc.resolve(head.pos);
 	if ($anchor.depth !== $head.depth || $anchor.start($anchor.depth) !== $head.start($head.depth)) {
-		anchor = topBlock(doc, anchor.pos);
-		head = topBlock(doc, head.pos);
+		[anchor, head] = besideEachOther(doc, anchor.pos, head.pos);
 		if (!anchor || !head) return null;
 	}
 	const from = Math.min(anchor.pos, head.pos);
@@ -163,6 +185,26 @@ class BlockRangeBookmark {
 	}
 }
 
+/**
+ * ⌘A once more in columns, a step out at a time: the blocks of the column `from`–`to` is in; when those are what is
+ * selected, the columns whole. Null in no column: everything is next.
+ */
+export function widerInColumns(doc: ProseNode, from: number, to: number): BlockRangeSelection | null {
+	const $from = doc.resolve(from);
+	for (let depth = $from.depth; depth >= 2; depth -= 1) {
+		if (!sideBySide($from.node(depth - 1)) || to > $from.end(depth)) continue;
+		if (from <= $from.start(depth) && to >= $from.end(depth)) {
+			const columns = $from.before(depth - 1);
+			return BlockRangeSelection.tryCreate(doc, columns, columns);
+		}
+		const last = $from.node(depth).lastChild!;
+		const lastPos = $from.end(depth) - last.nodeSize;
+		// The only block a list: its items, first to last.
+		return BlockRangeSelection.tryCreate(doc, $from.start(depth), LIST.has(last.type.name) ? $from.end(depth) - 1 - last.lastChild!.nodeSize : lastPos);
+	}
+	return null;
+}
+
 function stepBlock(doc: ProseNode, pos: number, direction: -1 | 1): number | null {
 	const block = selectableBlock(doc, pos);
 	if (!block) return null;
@@ -235,7 +277,8 @@ export function blockRangeKey(
 	if (!(selection instanceof BlockRangeSelection)) return false;
 	if (key.metaKey || key.ctrlKey || key.altKey) {
 		if ((key.metaKey || key.ctrlKey) && key.key.toLowerCase() === 'a' && state.doc.lastChild) {
-			const next = BlockRangeSelection.tryCreate(state.doc, 0, state.doc.content.size - state.doc.lastChild.nodeSize);
+			const range = coveredRange(state.doc, selection.from, selection.to);
+			const next = widerInColumns(state.doc, range.from, range.to) ?? BlockRangeSelection.tryCreate(state.doc, 0, state.doc.content.size - state.doc.lastChild.nodeSize);
 			if (!next) return false;
 			dispatch?.(state.tr.setSelection(next).scrollIntoView());
 			return true;
@@ -247,9 +290,10 @@ export function blockRangeKey(
 		const range = coveredRange(state.doc, selection.from, selection.to);
 		const deletingAll = range.from === 0 && range.to === state.doc.content.size;
 		if (deletingAll) return replaceBlocks(state, '', dispatch);
-		let tr = state.tr.delete(range.from, range.to);
-		tr = tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(range.from, tr.doc.content.size)))).scrollIntoView();
-		dispatch(tr);
+		const holder = containerBlock(state.doc.resolve(range.from).parent.type.name);
+		const tr = holder?.takeOut ? holder.takeOut(state.tr, range.from, range.to) : state.tr.delete(range.from, range.to);
+		const caret = Math.min(tr.mapping.map(range.from, -1), tr.doc.content.size);
+		dispatch(tr.setSelection(TextSelection.near(tr.doc.resolve(caret))).scrollIntoView());
 		return true;
 	}
 	// Back to writing, as in Notion: Esc at the first block's start, ↩ at the last one's end.

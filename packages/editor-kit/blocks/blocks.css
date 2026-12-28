@@ -47,13 +47,19 @@
 .callout-menu-icon { width: 18px; flex: none; font-size: 14px; text-align: center; }
 .callout-menu-title { width: 100%; margin-top: 6px; }
 /* Columns: side by side, as many as there are; nothing drawn around them, as in Notion. */
-.block-editor .milkdown .ProseMirror .columns-block { position: relative; margin: 4px 0; }
+.block-editor .milkdown .ProseMirror .columns-block { position: relative; margin: 4px 0 16px; }
 /* The gap holds the handle (＋ and ⠿) of a block in the column on its right, with room either side. */
 .block-editor .milkdown .ProseMirror .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px; }
-/* ＋ at the right adds a column; shown while the pointer is over the columns. */
-.block-editor .milkdown .ProseMirror .columns-add { position: absolute; top: 0; right: -30px; width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--retainnote-radius-sm, 4px); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: 16px; line-height: 22px; cursor: pointer; opacity: 0; }
-.block-editor .milkdown .ProseMirror .columns-block:hover > .columns-add { opacity: 1; }
-.block-editor .milkdown .ProseMirror .columns-add:hover { background: var(--retainnote-hover, var(--surface-soft)); color: rgb(var(--gray-dark)); }
+/* Over their right end, in the space that parts them from the block before (the margin beside a line is the bookmark's):
+   a grip for the columns whole (columns-block.ts, makeGrip) and ＋, which adds a column; shown while the pointer is over
+   the columns, or the grip has the focus. Not in a read-only editor. */
+.block-editor .milkdown .ProseMirror .columns-tools { position: absolute; z-index: 5; top: -19px; right: 0; display: flex; gap: 2px; user-select: none; -webkit-user-select: none; opacity: 0; }
+.block-editor .milkdown .ProseMirror :is(.columns-block:hover > .columns-tools, .columns-tools:focus-within) { opacity: 1; }
+.block-editor .milkdown .ProseMirror[contenteditable='false'] .columns-tools { display: none; }
+.block-editor .milkdown .ProseMirror :is(.columns-add, .columns-grip) { display: grid; place-items: center; box-sizing: border-box; width: 24px; height: 20px; padding: 0; border: 0; border-radius: var(--retainnote-radius-sm, 4px); background: transparent; color: rgb(var(--gray)); font: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
+.block-editor .milkdown .ProseMirror .columns-grip { cursor: grab; }
+.block-editor .milkdown .ProseMirror :is(.columns-add, .columns-grip):hover { background: var(--retainnote-hover, var(--surface-soft)); color: rgb(var(--gray-dark)); }
+.block-editor .milkdown .ProseMirror .columns-block.is-gripped::before { content: ''; position: absolute; z-index: 4; inset: 0 -4px; border-radius: var(--retainnote-radius-xs, 3px); background: color-mix(in srgb, var(--accent) 7%, transparent); pointer-events: none; }
 /* The gap between two columns is dragged to share their width otherwise. */
 .block-editor .milkdown .ProseMirror .columns-block.is-over-gap > .columns { cursor: col-resize; }
 .block-editor .milkdown.columns-over-gap .milkdown-block-handle { opacity: 0 !important; pointer-events: none; }
@@ -71,6 +77,11 @@
 .block-editor .milkdown .ProseMirror .column { min-width: 0; }
 .block-editor .milkdown .ProseMirror .column > :first-child { margin-top: 0; }
 .block-editor .milkdown .ProseMirror .column > :last-child { margin-bottom: 0; }
+/* On a phone, one under another, as the blog has them (packages/ui/global.css), their tools under the last. */
+@media (max-width: 640px) {
+	.block-editor .milkdown .ProseMirror .columns { grid-template-columns: minmax(0, 1fr) !important; gap: 1em; }
+	.block-editor .milkdown .ProseMirror .columns-tools { position: static; justify-content: flex-end; }
+}
 /* A bracket or quote pair the caret is in (typing/smart-typing.ts, after ArcMD): a soft capsule round it, and ⇥ at its
    top right, Tab jumping out of it. */
 .block-editor .milkdown .ProseMirror .pm-pair-capsule { margin: 0 -1.5px; padding: 0 1.5px; border-radius: var(--retainnote-radius-xs, 5px); background: color-mix(in srgb, var(--accent) 5.5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
