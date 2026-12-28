@@ -7,6 +7,7 @@ import { OFFICE_PREVIEW_LIMIT } from '@blog/office/bytes.ts';
 import { officeKind, tableSource } from '@blog/office/kinds.mjs';
 import { previewText } from '@blog/office/preview-text.mjs';
 import { readSheetValues, sheetRange } from '@blog/office/sheet-values.ts';
+import JSZip from 'jszip';
 import { t } from '@blog/i18n/index.mjs';
 import { articleBundlePaths, resolveInside } from '../../../articles/bundle-paths.mjs';
 import { extractText, findPdftotext, MAX_SOURCE_BYTES } from '../drive/drive-text.mjs';
@@ -144,7 +145,12 @@ export class PageFiles {
 		try {
 			const table = tableSource(path);
 			if ((sheet !== undefined || range !== undefined) && !table) throw mistaken(t('只有表格能给 sheet 和 range'));
-			if (table && size <= OFFICE_PREVIEW_LIMIT) return this.#table(about, cannot, new Uint8Array(await handle.readFile()), table, { sheet, range, from, most });
+			if (table && size <= OFFICE_PREVIEW_LIMIT) {
+				const bytes = new Uint8Array(await handle.readFile());
+				const read = this.#table(about, cannot, bytes, table, { sheet, range, from, most });
+				const pictures = 'sheets' in read && table.sheet ? await picturesIn(bytes) : 0;
+				return pictures ? { ...read, pictures, picturesNote: t('文件里有 {count} 张图片，浮在格子上面，不是格子的值（那些格子读出来是空的）。要用就让程序把 file 当 zip 解开，图在 xl/media/，在哪一格写在 xl/drawings/', { count: pictures }) } : read;
+			}
 			if (table?.sheet) return cannot(t('表格超过 {limit} MB，不在这里读：用程序读 file 指的文件', { limit: OFFICE_PREVIEW_LIMIT / 1_000_000 }));
 			if (about.kind === 'image') {
 				const pixels = await pictureFileSize(file);
@@ -207,6 +213,16 @@ export class PageFiles {
 			...(key !== null && visible.length > 1 ? { otherSheets: visible.filter((name) => nameKey(name) !== key) } : {}),
 			...(hidden.length ? { hiddenSheets: hidden } : {}),
 		};
+	}
+}
+
+/** How many pictures a workbook keeps (an .xlsx; an old .xls is no zip). */
+async function picturesIn(bytes) {
+	if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) return 0;
+	try {
+		return Object.values((await JSZip.loadAsync(bytes)).files).filter((entry) => !entry.dir && entry.name.startsWith('xl/media/')).length;
+	} catch {
+		return 0;
 	}
 }
 

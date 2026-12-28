@@ -12,6 +12,9 @@ export const normalized = (text) => String(text ?? '').normalize('NFKC').toLocal
 /** How much of a long line is given, round the first word found in it. */
 const LINE_PART = 240;
 
+/** A file's words without the data written in them (a picture in a page's base64): nothing one looks for, and lines of any length. */
+const withoutData = (text) => text.replace(/[A-Za-z0-9+/]{256,}={0,2}/gu, (run) => (/[a-z]/u.test(run) && /[A-Z]/u.test(run) && /\d/u.test(run) ? '…' : run));
+
 /**
  * The lines of `text` that hold all of `words`, or, where no line does, any of them; a workbook's (`sheets`) by the
  * sheet they are in, as its blank rows are not kept and a line's number is not a row's.
@@ -116,7 +119,7 @@ export class ArticleFilesText {
 		const { root, files } = await this.text.texts();
 		const results = [];
 		for (const { path } of files.filter(inPage).sort((left, right) => left.path.localeCompare(right.path, 'zh-CN', { numeric: true }))) {
-			const text = await this.text.text(root, path);
+			const text = withoutData(await this.text.text(root, path));
 			const whole = normalized(text);
 			if (!words.length || !words.every((word) => whole.includes(word))) continue;
 			const found = matchingLines(text, words, Boolean(tableSource(path)?.sheet));

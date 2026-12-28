@@ -117,6 +117,31 @@ function refusedAs(code, message, hint, candidates) {
 
 /** @typedef {{ old: string, new: string, all?: boolean }} PageReplacement */
 
+/** Words with what an AI writes otherwise than the page has it made one: quotes, spaces, full-width punctuation; `at`: where each letter is. */
+function loosened(text) {
+	let plain = '';
+	const at = [];
+	for (let index = 0; index < text.length; index += 1) {
+		const letter = text[index];
+		if (/\s/u.test(letter)) continue;
+		const one = /["“”„‟「」『』＂]/u.test(letter) ? '"' : /['‘’‚‛＇]/u.test(letter) ? "'" : /[-‐‑‒–—−]/u.test(letter) ? '-' : letter.normalize('NFKC');
+		for (const each of one) {
+			plain += each;
+			at.push(index);
+		}
+	}
+	return { plain, at };
+}
+
+/** The only place of `body` that says `old` but for its quotes, spaces or punctuation, as the page has it; none, or several: null. */
+function asWritten(body, old) {
+	const [page, asked] = [loosened(body), loosened(old)];
+	if (asked.plain.length < 4) return null;
+	const first = page.plain.indexOf(asked.plain);
+	if (first < 0 || page.plain.indexOf(asked.plain, first + 1) >= 0) return null;
+	return body.slice(page.at[first], page.at[first + asked.plain.length - 1] + 1);
+}
+
 /** Match every edit before changing the text, so a later edit cannot match text added by an earlier one. */
 function planPageEdits(source, edits, slug) {
 	const document = parseRetainNoteDocument(source);
@@ -129,7 +154,12 @@ function planPageEdits(source, edits, slug) {
 			spans.push({ start, end: start + old.length, replacement, edit: index + 1 });
 			count += 1;
 		}
-		if (!count) throw new RetainNoteOpsError(body.trim() ? t('正文里没有这段（要和正文一字不差，属性里的不算）：{old}', { old: old.slice(0, 120) }) : t('这篇正文是空的（只有属性），没有可匹配的原文：用 update_page 的 body 整篇替换（命令行 retainnote update-page --slug {slug} --body "@文件"），不要用 edit_page', { slug }));
+		if (!count && body.trim()) {
+			const near = asWritten(body, old);
+			throw refusedAs('TEXT_NOT_FOUND', t('正文里没有这段（要和正文一字不差，属性里的不算）：{old}', { old: old.slice(0, 120) }),
+				near ? t('正文里是这样写的（引号、空格或标点不同），照 candidates 里的原文写') : t('先用 read_page 读出这一段，照抄原文'), near ? [{ text: near }] : undefined);
+		}
+		if (!count) throw new RetainNoteOpsError(t('这篇正文是空的（只有属性），没有可匹配的原文：用 update_page 的 body 整篇替换（命令行 retainnote update-page --slug {slug} --body "@文件"），不要用 edit_page', { slug }));
 		if (count > 1 && !all) throw new RetainNoteOpsError(t('正文里有 {count} 处这段：多带几句前后文让它只有一处，或者给 all 全部改', { count }));
 		const line = source.slice(0, bodyStart + first).split(/\r\n|\n|\r/u).length;
 		const excerpt = (text) => text.length > 120 ? text.slice(0, 120) + '…' : text;
@@ -475,8 +505,9 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			if (outline) return { slug, outline: headings.map(({ depth, title, line }) => ({ depth, title, line })), ...about };
 			if (typeof heading === 'string' && heading.trim()) {
 				const section = markdownSection(source, heading);
-				if (!section) throw new RetainNoteOpsError(t('这一页没有标题「{heading}」：先用 outline 看有哪些标题', { heading: heading.trim() }));
-				return { slug, heading: section.title, ...part(section.from, section.to), nextHeading: headingAfter(section.to), ...about };
+				if (!section) throw refusedAs('INVALID_ARGUMENTS', t('这一页没有标题「{heading}」：先用 outline 看有哪些标题', { heading: heading.trim() }), undefined, markdownOutline(source).slice(0, 40).map(({ title, line }) => ({ heading: title, line })));
+				const same = markdownOutline(source).filter(({ title, offset: at }) => title === section.title && at !== section.from).map(({ line }) => line);
+				return { slug, heading: section.title, ...part(section.from, section.to), ...(same.length ? { sameHeading: same } : {}), nextHeading: headingAfter(section.to), ...about };
 			}
 			const from = Math.max(0, Math.min(Number.isInteger(offset) ? offset : 0, source.length));
 			let to = Math.min(source.length, from + Math.max(1, Math.min(Number.isInteger(limit) ? limit : PAGE_PART, PAGE_PART)));
@@ -802,9 +833,34 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 
 		/**
 		 * One cell of one table of a page's text: the table by its block (`table`), or the only one in a section or the page.
-		 * @param {{ slug: string, table?: string, section?: string, row: number | string, column: number | string, value: string }} args
+		 * `cells`: several of that table, in order, all or none.
+		 * @param {{ slug: string, table?: string, section?: string, row?: number | string, column?: number | string, value?: string, cells?: Array<{ row: number | string, column: number | string, value: string }> }} args
 		 */
-		async setCell({ slug, ...cell }) {
+		async setCell({ slug, cells, ...cell }) {
+			const whole = (each) => each && typeof each === 'object' && each.row !== undefined && each.column !== undefined && each.value !== undefined;
+			if (cells !== undefined) {
+				if ([cell.row, cell.column, cell.value].some((each) => each !== undefined)) throw refusedAs('INVALID_ARGUMENTS', t('cells 和 row、column、value 只给一种'), t('改几格就都写进 cells'));
+				if (!Array.isArray(cells) || !cells.length || cells.length > MAX_PAGE_EDITS || !cells.every(whole)) {
+					throw refusedAs('INVALID_ARGUMENTS', t('cells 要给 1 到 {limit} 格', { limit: MAX_PAGE_EDITS }), t('每格写成 {"row": "HF", "column": "能量", "value": "-76.4"} 这样'));
+				}
+				const { table, section } = cell;
+				const { done, above, problems, revision } = await saveBody(slug, (body) => {
+					let now = { body, id: undefined };
+					const changed = cells.map(({ row, column, value }, index) => {
+						try {
+							now = setTableCell(now.body, now.id === undefined ? { table, section, row, column, value } : { table: now.id, row, column, value });
+						} catch (error) {
+							if (error instanceof Error) error.message = t('第 {index} 格不行，什么都没改：{error}', { index: index + 1, error: error.message });
+							throw error;
+						}
+						const { body: _body, id: _id, ...said } = now;
+						return said;
+					});
+					return { body: now.body, id: now.id, changed };
+				});
+				return { slug, table: done.id, cells: done.changed.map(({ line, ...said }) => ({ ...said, line: line + above })), problems, revision };
+			}
+			if (!whole(cell)) throw refusedAs('INVALID_ARGUMENTS', t('要给 row、column 和 value'), t('一次改几格就用 cells'));
 			const { done, above, problems, revision } = await saveBody(slug, (body) => setTableCell(body, cell));
 			const { body: _body, id, line, ...changed } = done;
 			return { slug, table: id, ...changed, line: line + above, problems, revision };
@@ -815,12 +871,12 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		 * options), shown as a table. Under `parent` when given, and shown in that page (a block at its end naming it)
 		 * unless `show` is false (then a page under it, as a full-page database).
 		 */
-		/** @param {{ title: string, parent?: string, columns?: unknown[], show?: boolean }} args */
-		async createDatabase({ title, parent = '', columns = [], show = true }) {
+		/** @param {{ title: string, parent?: string, columns?: unknown[], show?: boolean, slug?: string }} args */
+		async createDatabase({ title, parent = '', columns = [], show = true, slug: wanted }) {
 			if (!title?.trim()) throw new RetainNoteOpsError(t('标题不能为空'));
 			if (parent) await find(parent);
 			if (!Array.isArray(columns)) throw new RetainNoteOpsError(t('columns 要写成列表：[{"name": "方法", "type": "select", "options": ["B3LYP"]}]'));
-			const { slug } = await databases.create({ title: title.trim(), parent, config: { columns } });
+			const { slug } = await databases.create({ ...(wanted ? { slug: wanted } : {}), title: title.trim(), parent, config: { columns } });
 			if (parent && show) {
 				await writeParentOf(slug, parent, (source) => {
 					const document = parseRetainNoteDocument(source);
@@ -847,9 +903,10 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 		 * taking one away), each checked against its column's kind first (a wrong one: nothing written); a choice not
 		 * among a column's yet made one of them. `title`: one row's title. Written as the table writes a cell
 		 * (Databases.setValues, setTitle: the text before kept in the page's history).
-		 * @param {{ rows: string[] | string, props?: Record<string, unknown>, title?: string }} args
+		 * `database`: the one they are to be in, when said.
+		 * @param {{ rows: string[] | string, props?: Record<string, unknown>, title?: string, database?: string }} args
 		 */
-		async setRowProps({ rows, props, title }) {
+		async setRowProps({ rows, props, title, database: said }) {
 			const slugs = [...new Set((Array.isArray(rows) ? rows : typeof rows === 'string' ? [rows] : []).map((row) => String(row).trim()).filter(Boolean))];
 			if (!slugs.length) throw new RetainNoteOpsError(t('rows 要写成行的文件夹名的列表'));
 			if (slugs.length > CHANGED_MAX) throw new RetainNoteOpsError(t('一次最多改 {count} 行', { count: CHANGED_MAX }));
@@ -867,6 +924,7 @@ export function createRetainNoteOps({ root, site, conversation: ownConversation 
 			const [database] = parents;
 			const config = database ? await databases.config(database) : null;
 			if (!config) throw new RetainNoteOpsError(t('{slug} 不是数据库的行（它的上级不是数据库页面）', { slug: slugs[0] }));
+			if (said !== undefined && (await databaseNamed(said)).slug !== database) throw new RetainNoteOpsError(t('这些行在数据库 {database} 里，不在 {said} 里', { database, said }));
 			const { entries, added } = props === undefined ? { entries: [], added: {} } : checkedValues(config, props);
 			for (const [column, options] of Object.entries(added)) for (const option of options) await databases.addOption(database, column, option);
 			for (const slug of slugs) {

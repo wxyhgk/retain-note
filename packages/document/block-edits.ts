@@ -434,6 +434,28 @@ function namesOf(index: BlockIndex, texts: string[]): string[] {
 const lineAt = (body: string, at: number) => newlines(body.slice(0, at)) + 1;
 
 /** Where in the page a place is: before or after which block; `heading`, of the section it is an end of. Null: in a page with nothing in it. */
+/** What each edit may say, besides `op`. */
+const SAID: Record<string, readonly string[]> = {
+	insert: ['markdown', 'before', 'after', 'section', 'at'],
+	move: ['id', 'through', 'before', 'after', 'section', 'at'],
+	replace: ['id', 'markdown'],
+	replace_text: ['id', 'old', 'new'],
+	delete: ['id'],
+};
+
+/**
+ * An edit saying something it has no use for is refused: `heading` for `section` left aside, what it puts in would go
+ * to the end of the page, and be said to be done. (One given empty says nothing.)
+ */
+function refuseStrange(edit: BlockEdit, number: number): void {
+	const allowed = SAID[edit.op];
+	if (!allowed) return;
+	const strange = Object.entries(edit).filter(([key, value]) => key !== 'op' && !allowed.includes(key) && value !== undefined && value !== null && value !== '').map(([key]) => key);
+	if (!strange.length) return;
+	throw new BlockEditError('INVALID_ARGUMENTS', t('没有改：第 {edit} 条（{op}）不认识 {names}', { edit: number, op: edit.op, names: strange.join(t('、')) }),
+		strange.includes('heading') && allowed.includes('section') ? t('放进某个标题的那一节写 section，值是标题的文字') : t('{op} 能写：{allowed}', { op: edit.op, allowed: allowed.join(t('、')) }));
+}
+
 function placeOf(index: BlockIndex, place: BlockPlace, edit: number): { node: BlockNode; side: 'before' | 'after'; heading?: BlockNode } | null {
 	const places = [place.before, place.after, place.section].filter((each) => each !== undefined);
 	if (places.length > 1 || (place.at !== undefined && (place.before !== undefined || place.after !== undefined || !['start', 'end'].includes(place.at)))) {
@@ -468,6 +490,7 @@ export function editBlocks(body: string, edits: readonly BlockEdit[]): BlockEdit
 	const besideOf = (edit: BlockPlace, place: ReturnType<typeof placeOf>) => place?.heading ?? (edit.before !== undefined || edit.after !== undefined ? place!.node : null);
 	edits.forEach((edit, order) => {
 		const number = order + 1;
+		refuseStrange(edit, number);
 		if (edit.op === 'insert') {
 			const place = placeOf(index, edit, number);
 			const added = change.added(number, edit.markdown, 'insert', edit.before !== undefined || edit.after !== undefined ? place!.node : null);
@@ -602,21 +625,24 @@ export function cellMarkdown(value: string): string {
 	});
 }
 
-/** `body` with one cell of one table changed: the table by its block's id, or the only one of a section or the page. */
+/** `body` with one cell of one table changed: the table by its block's id, by its place (`#2`), or the only one of a section or the page. */
 export function setTableCell(body: string, { table, section, row, column, value }: CellEdit): { body: string; id: string; row: number; column: number; before: string; after: string; line: number } {
 	const index = indexBlocks(body);
 	if (typeof value !== 'string') throw new BlockEditError('INVALID_ARGUMENTS', t('value 要是文字'), t('清空这一格就写空字符串'));
-	if (table !== undefined && section !== undefined) throw new BlockEditError('INVALID_ARGUMENTS', t('table 和 section 只给一个'), t('用 read_page 加 blocks: true 读出表格的编号'));
+	// `#2`: the second table of the section, or of the page.
+	const nth = typeof table === 'string' && /^#\d+$/u.test(table.trim()) ? Number(table.trim().slice(1)) : null;
+	if (table !== undefined && nth === null && section !== undefined) throw new BlockEditError('INVALID_ARGUMENTS', t('table 写编号时不用给 section'), t('用 read_page 加 blocks: true 读出表格的编号'));
 	let node: BlockNode;
-	if (table !== undefined) {
+	if (table !== undefined && nth === null) {
 		node = findBlock(index, table);
 		if (node.type !== 'table') throw new BlockEditError('INVALID_ARGUMENTS', t('这一块不是表格'), t('用 read_page 加 blocks: true 读出表格的编号'));
 	} else {
 		const within = section === undefined ? null : findSection(index, section);
 		const tables = index.root.children!.slice(within?.from ?? 0, within?.to).flatMap((block) => [block, ...blocksIn(block)]).filter((block) => block.type === 'table');
 		if (!tables.length) throw new BlockEditError('INVALID_ARGUMENTS', t('这里没有表格'), t('用 read_page 加 blocks: true 读出表格的编号'));
-		if (tables.length > 1) throw new BlockEditError('AMBIGUOUS_TARGET', t('这里有 {count} 个表格', { count: tables.length }), t('从 candidates 里挑一个，把它的编号填进 table'), candidatesOf(index, tables));
-		node = tables[0]!;
+		if (nth !== null && !tables[nth - 1]) throw new BlockEditError('INVALID_ARGUMENTS', t('这里只有 {count} 个表格', { count: tables.length }), t('#1 是第一个'), candidatesOf(index, tables));
+		if (nth === null && tables.length > 1) throw new BlockEditError('AMBIGUOUS_TARGET', t('这里有 {count} 个表格', { count: tables.length }), t('从 candidates 里挑一个，把它的编号填进 table；或者写 #2 表示第 2 个'), candidatesOf(index, tables));
+		node = tables[(nth ?? 1) - 1]!;
 	}
 	const rows = node.read.children!;
 	const wide = rows[0]!.children!.length;

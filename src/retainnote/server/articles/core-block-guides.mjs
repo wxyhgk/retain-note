@@ -47,7 +47,7 @@ export const CORE_GUIDES = [
 		options: [],
 		examples: [{ says: '数字靠右', markdown: '| 方法 | 能量 / Eh |\n| :--- | ---: |\n| HF | -76.02 |\n| B3LYP | -76.41 |' }], // i18n-ignore: for the AI
 		mistakes: ['没有合并单元格；<table> 在编辑器里显示成源码', '表格前面要空一行'], // i18n-ignore: for the AI
-		choose: ['每行是一个页面、要筛选排序的用数据库；改已有的格子用 set_cell'], // i18n-ignore: for the AI
+		choose: ['每行是一个页面、要筛选排序的用数据库；改已有的格子用 set_cell，几格一起改写 cells'], // i18n-ignore: for the AI
 	},
 	{
 		name: '提示块', // i18n-ignore: for the AI

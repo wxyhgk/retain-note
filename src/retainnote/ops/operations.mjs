@@ -2,6 +2,8 @@
 // takes (a JSON schema, the MCP server's as it is), and how it is done (retainnote-ops.mjs). The command
 // line (bin/retainnote.mjs) and the MCP server (bin/retainnote-mcp.mjs) are both read off this.
 
+import { fittedArguments } from './operation-arguments.mjs';
+
 const slug = { type: 'string', description: '页面的文件夹名（blog/<文件夹名>/），也是它网址的最后一段' }; // i18n-ignore: for the AI
 /** A row's values, when the page above is a database. */
 const props = { type: 'object', description: '数据库里这一行的值（数据库是一个 type: database 的页面，它下面的页面就是各行）：仅接受实际存在的数据库列名；页面简介 description 和标签 tags 放在顶层；数字写成数，勾选写 true/false，日期写 YYYY-MM-DD，多选写列表' }; // i18n-ignore: for the AI
@@ -115,7 +117,7 @@ export const OPERATIONS = [
 				outline: { type: 'boolean', description: '只要目录' }, // i18n-ignore: for the AI
 				blocks: { type: 'boolean', description: '按块读，每块带编号；这时 offset 是从第几块开始' }, // i18n-ignore: for the AI
 				lines: { type: 'boolean', description: '每行前面带它在 index.md 里的行号（行号、制表符、原文），放在 numbered 里代替 source；可配 heading、offset、limit。行号不是正文，改页面时不要抄进 old' }, // i18n-ignore: for the AI
-				heading: text('只读这个标题开始的一节（标题的文字，不含 #）'), // i18n-ignore: for the AI
+				heading: text('只读这个标题开始的一节（标题的文字，不含 #）；有重名时读第一个，结果里的 sameHeading 给出另外几个的行号'), // i18n-ignore: for the AI
 				offset: { type: 'number', description: '从第几个字符开始读（上一次给的 next）' }, // i18n-ignore: for the AI
 				limit: { type: 'number', description: '最多读多少字符（不超过 40000）' }, // i18n-ignore: for the AI
 			},
@@ -284,18 +286,19 @@ export const OPERATIONS = [
 	},
 	{
 		name: 'set_cell',
-		description: '改正文里一个 Markdown 表格的一格，别的格子和对齐都不动。表格用 table（编号）指明，或者用 section（那一节里只有一个表格），整页只有一个表格时都不用给。数据库里的值用 set_row_props 改。', // i18n-ignore: for the AI
+		description: '改正文里一个 Markdown 表格的一格（写 row、column、value）或几格（写 cells），别的格子和对齐都不动。表格用 table（编号）指明，或者用 section（那一节里只有一个表格；有几个就再用 table: "#2" 说第几个），整页只有一个表格时都不用给。数据库里的值用 set_row_props 改。', // i18n-ignore: for the AI
 		input: {
 			type: 'object',
 			properties: {
 				slug,
-				table: text('表格的编号（read_page 加 blocks: true）'), // i18n-ignore: for the AI
+				table: text('表格的编号（read_page 加 blocks: true，或上一次改完返回的 table）；写 #2 是那一节或整页的第 2 个表格'), // i18n-ignore: for the AI
 				section: text('表格所在的那一节的标题'), // i18n-ignore: for the AI
 				row: text('那一行第一格的文字，或第几行的数字：1 是表头下面的第一行，0 是表头；第一格本身是数字、分不清时写 #2 表示第 2 行'), // i18n-ignore: for the AI
 				column: text('表头的文字，或第几列的数字（从 1 数）；分不清时写 #2'), // i18n-ignore: for the AI
 				value: text('这一格的新内容（Markdown）；竖线不用转义，换行会写成 <br>，空字符串是清空'), // i18n-ignore: for the AI
+				cells: { type: 'array', minItems: 1, maxItems: MAX_PAGE_EDITS, description: '一次改这个表格的几格，代替 row、column、value：[{"row": "HF", "column": "能量", "value": "-76.4"}]，按顺序，全做或全不做', items: { type: 'object', properties: { row: { type: 'string' }, column: { type: 'string' }, value: { type: 'string' } }, required: ['row', 'column', 'value'], additionalProperties: false } }, // i18n-ignore: for the AI
 			},
-			required: ['slug', 'row', 'column', 'value'],
+			required: ['slug'],
 		},
 		run: (ops, args) => ops.setCell(args),
 	},
@@ -308,6 +311,7 @@ export const OPERATIONS = [
 				title: text('数据库的名字'), // i18n-ignore: for the AI
 				parent: text('放在哪个页面下面（文件夹名）；不给就放在最上层'), // i18n-ignore: for the AI
 				columns: { type: 'array', items: { type: 'object' }, description: '列，按顺序；标题列不用写（每行的标题就是页面标题）' }, // i18n-ignore: for the AI
+				slug: text('指定文件夹名（小写字母、数字、连字符）；一般不用给'), // i18n-ignore: for the AI
 				show: { type: 'boolean', description: '在 parent 那一页末尾放一个显示它的块；默认 true' }, // i18n-ignore: for the AI
 			},
 			required: ['title'],
@@ -341,6 +345,7 @@ export const OPERATIONS = [
 			type: 'object',
 			properties: {
 				rows: { type: 'array', minItems: 1, maxItems: 100, items: { type: 'string' }, description: '要改的行：行的页面文件夹名（read_database 给出的 slug）' }, // i18n-ignore: for the AI
+				database: text('这些行所在的数据库；可以不给，给了就核对，不在里面就不改'), // i18n-ignore: for the AI
 				props: { type: 'object', description: '列名 → 新的值；null 清空' }, // i18n-ignore: for the AI
 				title: text('新标题；只能在改一行时给'), // i18n-ignore: for the AI
 			},
@@ -665,6 +670,12 @@ export const OPERATIONS = [
 		run: (ops, args) => ops.removeRepo(args),
 	},
 ];
+
+// What they are given is held to what they take, whichever way it comes.
+for (const operation of OPERATIONS) {
+	const { run } = operation;
+	operation.run = async (ops, args) => run(ops, fittedArguments(operation, args));
+}
 
 /** The command-line name of an operation: `list_pages` → `list-pages`. */
 export const commandName = (name) => name.replaceAll('_', '-');

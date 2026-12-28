@@ -26,7 +26,8 @@ export const guide = {
 		'不认 pdb、mol2、cif：先转成 xyz 或 sdf。gjf 只认笛卡尔坐标。没有 title 参数，说明写在块外面', // i18n-ignore: for the AI
 	],
 	choose: [
-		'显示分子就用它，不要在交互模块里自己写分子查看器', // i18n-ignore: for the AI
+		'显示一个或几个分子就用它，不要在交互模块里自己写分子查看器。一块只放一个结构', // i18n-ignore: for the AI
+		'几十上百个分子要翻看、筛选：写一个交互模块，数据放 assets/，图先生成好（二维结构图），模块里只管列表和筛选；挑出来细看的再用分子块', // i18n-ignore: for the AI
 		'叠加比较两个结构用 compare；Gaussian、ORCA 输出用 qc；要算用 job；反应能垒用 energy', // i18n-ignore: for the AI
 	],
 };

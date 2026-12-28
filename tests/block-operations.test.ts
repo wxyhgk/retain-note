@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { OPERATIONS } from '../src/retainnote/ops/operations.mjs';
 import { createRetainNoteOps } from '../src/retainnote/ops/retainnote-ops.mjs';
 import { ArticleRepository } from '../src/retainnote/server/articles/article-repository.mjs';
 import { createPagesCapability } from '../src/retainnote/server/capabilities/pages.mjs';
@@ -74,6 +75,57 @@ test('按块读、按块改：其余字节、属性和 Windows 换行不变，�
 	assert.equal(text(slug), now);
 	assert.equal((await refusal(ops.editBlocks({ slug: 'nowhere', edits: [{ op: 'insert', markdown: 'x' }] }))).code, 'PAGE_NOT_FOUND');
 	assert.equal((await refusal(ops.editBlocks({ slug, edits: [] }))).code, 'INVALID_ARGUMENTS');
+});
+
+test('写错的键不会悄悄放到页末；几格一起改；同一节有几个表格按次序指', async (t) => {
+	const { ops, text } = setUp(t);
+	const table = (value: string) => `| 名 | 数 |\n| --- | --- |\n| A | ${value} |\n| B | 2 |\n`;
+	const { slug } = await ops.createPage({ title: '键名', slug: 'keys', body: `## 第一节\n\n- 条目一\n\n${table('1')}\n${'隔开。'}\n\n${table('5')}\n## 第二节\n\n尾。\n` });
+	const before = text(slug);
+	for (const edit of [
+		{ op: 'insert', heading: '第一节', markdown: '- 条目三' },
+		{ op: 'insert', id: 'bk1', markdown: 'x' },
+		{ op: 'insert', section: '第一节', content: 'x', markdown: 'y' },
+	]) {
+		const wrong = await refusal(ops.editBlocks({ slug, edits: [edit] } as never));
+		assert.equal(wrong.code, 'INVALID_ARGUMENTS');
+		assert.match(String(wrong.hint), /section/u);
+		assert.equal(text(slug), before);
+	}
+	const now = text(slug);
+	assert.equal((await refusal(ops.setCell({ slug, section: '第一节', row: 'A', column: '数', value: '9' }))).code, 'AMBIGUOUS_TARGET');
+	const second = await ops.setCell({ slug, section: '第一节', table: '#2', cells: [{ row: 'A', column: '数', value: '50' }, { row: 'B', column: '数', value: '60' }, { row: 'B', column: '名', value: 'C' }] }) as { table: string; cells: Array<{ before: string; line: number }> };
+	assert.deepEqual(second.cells.map(({ before: was }) => was), ['5', '2', 'B']);
+	assert.equal(text(slug), now.replace('| A | 5 |\n| B | 2 |', '| A | 50 |\n| C | 60 |'));
+	assert.equal(text(slug).split('\n')[second.cells[0]!.line - 1], '| A | 50 |');
+	// The id given back is the table as it is now.
+	await ops.setCell({ slug, table: second.table, row: 'C', column: '数', value: '61' });
+	const kept = text(slug);
+	assert.match(kept, /\| C \| 61 \|/u);
+	// One wrong: none done.
+	const wrong = await refusal(ops.setCell({ slug, table: '#1', cells: [{ row: 'A', column: '数', value: '7' }, { row: 'Z', column: '数', value: '8' }] }));
+	assert.equal(wrong.code, 'INVALID_ARGUMENTS');
+	assert.match(wrong.message, /第 2 格/u);
+	assert.equal((await refusal(ops.setCell({ slug, table: '#3', row: 'A', column: '数', value: '7' }))).code, 'INVALID_ARGUMENTS');
+	assert.equal((await refusal(ops.setCell({ slug, table: '#1' }))).code, 'INVALID_ARGUMENTS');
+	assert.equal(text(slug), kept);
+});
+
+test('工具没有的参数会拒绝，不会当没看见', async (t) => {
+	const { blog, ops } = setUp(t);
+	const run = (name: string, args: object) => OPERATIONS.find((operation) => operation.name === name)!.run(ops as never, args);
+	const wrong = await refusal(run('create_page', { title: '空页', slug: 'empty', content: '正文' }));
+	assert.equal(wrong.code, 'INVALID_ARGUMENTS');
+	assert.match(wrong.message, /content/u);
+	assert.match(String(wrong.hint), /body/u);
+	assert.equal(existsSync(join(blog, 'empty')), false);
+	const { slug } = await run('create_database', { title: '样品', slug: 'samples', columns: [{ name: '量', type: 'number' }] }) as { slug: string };
+	assert.equal(slug, 'samples');
+	await assert.rejects(run('edit_database', { database: slug, ops: [{ op: 'add_row', title: '甲', values: { 量: 1 } }] }), /values/u);
+	const { rowsAdded: added } = await run('edit_database', { database: slug, ops: [{ op: 'add_row', title: '甲', props: { 量: 1 } }] }) as { rowsAdded: string[] };
+	const { slug: other } = await run('create_database', { title: '别的', slug: 'other' }) as { slug: string };
+	await assert.rejects(run('set_row_props', { database: other, rows: added, props: { 量: 2 } }), /samples/u);
+	await run('set_row_props', { database: slug, rows: added, props: { 量: 2 } });
 });
 
 test('读过以后别的程序改了页面：各改各的都在；认不准就拒绝并给出候选，拿候选重发就行', async (t) => {
