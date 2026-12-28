@@ -399,3 +399,30 @@ test('shared quotations, equations and static widgets use native blocks, and vie
 		expect(errors).toEqual([]);
 	} finally { await guest.close(); }
 });
+
+test('a guest who can only read sees a diagram drawn, and looks at its code without changing the page', async ({ page, browser }) => {
+	const errors: string[] = [];
+	await resetFixtureFolder();
+	writeArticle(slug, '---\ntitle: 流程\n---\n一路向北\n\n```mermaid\nflowchart LR\n  A[出发] --> B[到达]\n```\n');
+	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+	await page.goto('/retainnote?article=' + slug);
+	await expect(page.locator('#save-status')).toHaveText('已载入');
+	await page.locator('#share-page').click();
+	const url = await invite(page, 'view');
+	const guest = await join(browser, url, '读者', errors);
+	try {
+		const diagram = field(guest).locator('.milkdown-code-block[data-diagram]');
+		await expect(diagram.locator('img.note-mermaid-picture')).toBeVisible();
+		await expect(diagram.locator('.codemirror-host')).toBeHidden();
+		await diagram.hover();
+		await diagram.getByRole('button', { name: '代码和图' }).click();
+		await expect(diagram.locator('.cm-content')).toContainText('出发');
+		await diagram.locator('img.note-mermaid-picture').click();
+		await expect(guest.getByRole('dialog')).toBeVisible();
+		await guest.keyboard.press('Escape');
+		expect(savedMarkdown()).toContain('```mermaid\nflowchart LR');
+		expect(errors).toEqual([]);
+	} finally {
+		await guest.close();
+	}
+});

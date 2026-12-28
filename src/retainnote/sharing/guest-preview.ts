@@ -1,12 +1,16 @@
 import DOMPurify from 'dompurify';
 import { staticWidgetShadow, widgetFile, widgetIsStatic, widgetOptions, WIDGET_LANGUAGE } from '@blog/markdown/widgets/widgets.mjs';
 import { t } from '@blog/i18n/index.mjs';
+import { diagramPreview, observeDiagrams } from '../../../plugins/mermaid/diagram-blocks.ts';
+import '../../../plugins/mermaid/mermaid.css';
 import '../../../plugins/widget/widgets.css';
 
 // The same static widget document as the main editor. Scripted widgets and
 // @file references stay in the ordinary code editor on the isolated origin.
 const previews = new Map<string, { content: string; title: string }>();
 export function guestPreview(language: string, content: string, meta = ''): HTMLElement | null {
+	const diagram = diagramPreview(language, content, meta);
+	if (diagram) return diagram;
 	if (language.toLowerCase() !== WIDGET_LANGUAGE || widgetFile(content) || !widgetIsStatic(content)) return null;
 	const figure = document.createElement('figure');
 	const id = crypto.randomUUID();
@@ -45,7 +49,9 @@ export function watchGuestPreviews(host: HTMLElement) {
 	const observer = new MutationObserver(draw);
 	observer.observe(host, { childList: true, subtree: true });
 	draw();
+	const stopDiagrams = observeDiagrams(host);
 	return () => {
+		stopDiagrams();
 		observer.disconnect();
 		previews.clear();
 	};

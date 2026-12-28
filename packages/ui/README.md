@@ -8,6 +8,7 @@
 | `block-sheet.css` | 窗口的样式，用网站的颜色变量；手机上铺满全屏 |
 | `global.css` | 网站的样子：颜色、字体的变量（`:root`，暗色在 `html[data-theme='dark']`）。博客和 RetainNote 的页面都先载入它 |
 | `palette.mjs` | `siteColors(scheme)`：从 `global.css` 读出颜色，交给读不到页面样式的框（交互模块、小程序）；`colorDeclarations` 写成 CSS 变量 |
+| `mermaid-render.ts` | Mermaid 图画成图片：按需加载、`strict`、页面的颜色、一张一张画、缓存。AI 回答（`src/retainnote/ai/drawings/`）和正文、博客（`plugins/mermaid/`）共用 |
 | `dom.ts` | 手写 DOM 的小零件：`element(tag, className?, text?)` 造一个元素；`blockButton(label, action, title?)` 编辑器里块上的按钮（按下不抢编辑器的选区和焦点） |
 | `file-size.mjs` | `fileSize(bytes)`：文件大小的写法（`812 B`、`14.2 KB`、`3.1 MB`、`1.2 GB`，10 以下一位小数），文件面板、资料库、文件卡片（含 Office）、搜索框都用它 |
 

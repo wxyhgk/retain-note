@@ -18,6 +18,7 @@ import { ShareHub } from './hub.mjs';
 import { pageIdentity } from './room.mjs';
 import { publicConfig, publicTarget, publicUrl } from './public-endpoint.mjs';
 import { acceptsGuest } from './network.mjs';
+import { GUEST_FILES } from './guest-build.mjs';
 import { localCertificate } from '../remote/certificate.mjs';
 
 const prefix = '\uFEFF---\r\ntitle: 共同笔记\r\ntags: [私密信息]\r\n---\r\n';
@@ -28,7 +29,7 @@ async function setup(t, env = {}) {
 	const folder = join(root, '.cache');
 	const client = join(root, 'assets');
 	await mkdir(client);
-	for (const name of ['guest.css', 'guest.js']) await writeFile(join(client, name), name);
+	for (const name of Object.keys(GUEST_FILES)) await writeFile(join(client, name), name);
 	await mkdir(join(root, 'note'));
 	const path = join(root, 'note', 'index.md');
 	await writeFile(path, prefix + '一二三\r\n');
@@ -120,12 +121,12 @@ test('guest HTTP has no other routes, no metadata or authority, role checks, req
 	await owner.next('join');
 	const link = await invite(owner, 'view');
 	assert.match(link.fingerprint, /^(\w\w:){31}\w\w$/u);
-	for (const path of ['', 'guest.js', 'guest.css', 'api/retainnote/articles', 'guest.js?foo', 'note/index.md', 'socket']) {
+	for (const path of ['', 'guest.js', 'guest.css', 'guest-mermaid.js', 'api/retainnote/articles', 'guest.js?foo', 'note/index.md', 'socket']) {
 		const status = await new Promise((resolve, reject) => get(link.url + path, { rejectUnauthorized: false }, response => {
 			response.resume();
 			resolve(response.statusCode);
 		}).on('error', reject));
-		assert.equal(status, ['', 'guest.js', 'guest.css'].includes(path) ? 200 : 404);
+		assert.equal(status, ['', ...Object.keys(GUEST_FILES)].includes(path) ? 200 : 404);
 	}
 	const forged = await open(link.url, { token: randomUUID(), role: 'owner' });
 	assert.match((await forged.next('end')).error, /失效|过期/u);

@@ -265,8 +265,8 @@
 - **测试**：`packages/answer-text/test/cjk-links.test.ts`、`tests/e2e/ai-drawings.spec.ts`
 
 ### 回答里的 SVG 和 Mermaid 画成图
-- **怎么用**：AI 回答里的 ```` ```svg ```` 代码块（和它直接写的一段 `<svg>…</svg>`）显示成图，```` ```mermaid ```` 显示成流程图这类图。图是一张 `<img>`（SVG 里的脚本不会跑、不会去载别的东西），点它和回答里别的图片一样放大看；鼠标移上去右上角有「看源码」「复制」，源码那边「看图」回来。暗色下，黑线画在透明底上的 SVG 自动垫一张白纸（按钮「浅色底」开关）。Mermaid 图用 RetainNote 的颜色（亮色、暗色各一套，切换时重画），框是平的；第一次遇到 Mermaid 图才加载 Mermaid（不拖慢启动），画好的图记着，再打开对话直接显示；离屏幕远的等滚近了再画。还在写的图先占一个虚线框「正在写图…」，可以「看源码」；画不出来的 Mermaid 显示「这张图画不出来：原因」和它的源码。太宽的图（横着的流程图）在面板里缩小，但不小于原来的七成，再宽就左右滚。有插件画同一种代码块时用插件的。
-- **代码**：`src/retainnote/ai/drawings/Drawings.tsx`（`SvgBlock`、`MermaidBlock`）、`svg-picture.ts`（读成图、要不要白纸）、`mermaid-render.ts`（按需加载、`securityLevel: 'strict'`、颜色、一张一张画、缓存）；`src/retainnote/ai/ai-streamdown.tsx`（`Code` 交给它）、`src/retainnote/ai/panel/ServerAnswer.tsx`（服务器画的回答里接手：`drawingPlaces`）；直接写的 `<svg>` 变代码块：`packages/answer-text/inline-svg.ts`；样式 `src/retainnote/ai/ai-prose.css`（`.ai-drawing`）。照 Kettu（AGPL-3.0，见 THIRD_PARTY_NOTICES.md）
+- **怎么用**：AI 回答里的 ```` ```svg ```` 代码块（和它直接写的一段 `<svg>…</svg>`）显示成图，```` ```mermaid ```` 显示成流程图这类图。图是一张 `<img>`（SVG 里的脚本不会跑、不会去载别的东西），点它和回答里别的图片一样放大看；鼠标移上去右上角有「看源码」「复制」，源码那边「看图」回来。暗色下，黑线画在透明底上的 SVG 自动垫一张白纸（按钮「浅色底」开关）。Mermaid 图用 RetainNote 的颜色（亮色、暗色各一套，切换时重画），框是平的；第一次遇到 Mermaid 图才加载 Mermaid（不拖慢启动），画好的图记着，再打开对话直接显示；离屏幕远的等滚近了再画。还在写的图先占一个虚线框「正在写图…」，可以「看源码」；画不出来的 Mermaid 显示「这张图画不出来：原因」和它的源码。太宽的图（横着的流程图）在面板里缩小，但不小于原来的七成，再宽就左右滚。有插件画同一种代码块时用插件的（正文的 Mermaid 插件写了 `answers: false`，回答里还是这一种）。
+- **代码**：`src/retainnote/ai/drawings/Drawings.tsx`（`SvgBlock`、`MermaidBlock`）、`svg-picture.ts`（读成图、要不要白纸）、`packages/ui/mermaid-render.ts`（和正文的图共用；按需加载、`securityLevel: 'strict'`、颜色、一张一张画、缓存）；`src/retainnote/ai/ai-streamdown.tsx`（`Code` 交给它）、`src/retainnote/ai/panel/ServerAnswer.tsx`（服务器画的回答里接手：`drawingPlaces`）；直接写的 `<svg>` 变代码块：`packages/answer-text/inline-svg.ts`；样式 `src/retainnote/ai/ai-prose.css`（`.ai-drawing`）。照 Kettu（AGPL-3.0，见 THIRD_PARTY_NOTICES.md）
 - **测试**：`tests/ai-drawings.test.ts`、`packages/answer-text/test/inline-svg.test.ts`、`tests/e2e/ai-drawings.spec.ts`
 
 ### 思考

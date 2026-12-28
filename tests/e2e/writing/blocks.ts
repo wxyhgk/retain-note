@@ -34,6 +34,7 @@ export const BLOCKS: readonly BlockSample[] = [
 	{ name: '视频', group: '嵌入', markdown: `${F}video\nhttps://youtu.be/dQw4w9WgXcQ\n${F}` },
 	{ name: '分子', group: '科研', markdown: `${F}smiles\nCCO\n${F}` },
 	{ name: '能量图', group: '科研', markdown: `${F}energy\n甲反应物 0\nTS1 12.3\n${F}`, lineAfter: true },
+	{ name: 'Mermaid 图', group: '嵌入', markdown: `${F}mermaid\nflowchart LR\n  甲 --> 乙\n${F}`, lineAfter: true },
 	{ name: '文件', group: '页面', markdown: '[甲论文](./assets/paper.pdf)', files: { 'assets/paper.pdf': '%PDF-1.4\n' } },
 	{ name: '子页面', group: '页面', markdown: '[写作另一页](/blog/writing-other/)' },
 	{ name: '目录', group: '页面', markdown: '[TOC]' },

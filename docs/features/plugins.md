@@ -197,6 +197,15 @@
 - **代码**：`plugins/energy/energy-structure.ts`（`bindEnergyStructures`）
 - **测试**：`tests/e2e/energy.spec.ts`
 
+## Mermaid 图（mermaid）
+
+### 正文里的 Mermaid 图
+- **怎么用**：斜杠菜单「Mermaid 图」放进一个两框的流程图，代码打开着，光标在末尾；代码块的语言改成 mermaid 也一样。边写边重画，上一张图一直留着，不闪；写错时图变淡，下面说「第 4 行读不懂：C -> D」，还没有图可看的就显示代码。块右上角三个按钮选只看图（默认）、代码和图、只看代码，记在围栏上：```` ```mermaid view=both ````、```` ```mermaid view=code ````，只看图不写；撤销一步回到上一种。刚插入、刚改成 mermaid、画不出来的，先把代码也露出来，不写进文件。图用 RetainNote 的颜色，明暗切换时重画；太宽时整张缩进正文，双击或点右下角按钮放大看，再点图看原大。只看图时光标不进代码，按 ⌫、↑↓ 走到它是选中整块。复制到别的软件是图加源码。第一张图靠近屏幕时才加载 Mermaid。
+- **只读和共享页**：一样画图；换看法只改这一眼，不写回；点图就放大。共享页的 Mermaid 是单独一个文件，页面上有图才取。
+- **博客**：构建时留着代码，页面上靠近屏幕时画（在构建时画要开浏览器，明暗还要各画一张）；没有脚本或画不出来时显示代码。
+- **代码**：`plugins/mermaid/diagram.ts`（`createDiagram`：画、放大）、`plugins/mermaid/diagram-blocks.ts`（编辑器和共享页里的块）、`plugins/mermaid/mermaid.mjs`（`view=`、错在哪行）、`plugins/mermaid/build.mjs`、`plugins/mermaid/page.ts`；画图和 AI 回答共用 `packages/ui/mermaid-render.ts`；共享页 `src/retainnote/sharing/guest-preview.ts`、`src/retainnote/server/sharing/guest-build.mjs`
+- **测试**：`tests/e2e/mermaid.spec.ts`、`tests/e2e/page-sharing.spec.ts`；`plugins/mermaid/test/mermaid.test.ts`
+
 ## 其他块和工具
 
 ### 网页书签（bookmark）
