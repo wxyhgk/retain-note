@@ -48,6 +48,8 @@ node tools/desktop-build/build.mjs --target win --installer --version v2026.12.2
 
 安装到当前用户的 `%LOCALAPPDATA%\Programs\RetainNote`。点关闭按钮会隐藏主窗口。交互式升级找到同一安装目录、同一 Windows 会话的桌面窗口后，通过本机命名管道请求保存笔记，复核 AI 空闲后再请应用正常退出。若保存失败或有独立窗口，先处理再重试。旧版不支持此请求或进程没有响应时，向导询问是否强制退出，默认选「否」。请先保存工作，也可按 Alt，选择 RetainNote → 退出（Exit）。
 
+安装前先看目标磁盘的空间，不够就说明需要多少、还剩多少，可腾出空间后重试。安装包不用 `/SOLID`：那样会先在临时目录解一整份，要两倍空间。`verify-windows-space.ps1` 用小的虚拟磁盘验这两点，需要管理员权限。
+
 强退只针对刚刚确认的桌面进程，不结束进程树。静默安装和卸载需要先退出桌面版。安装器等待文件占用释放，核对后台进程和所属服务，只请求已失去服务的空闲 AI 自行退出。仍被占用时可原地重试。卸载仅按清单删除程序文件。
 
 构建 Windows 安装包需要系统的 .NET Framework 4.x 64 位编译器，用来生成安装和卸载共用的检查程序。验收使用临时目录及 `/NOINTEGRATION`，跳过创建快捷方式和登记卸载信息。运行 `node --test tools/desktop-build/windows-upgrade.test.mjs` 覆盖后台占用检查。安装后验收还会在独立空库中模拟桌面退出。

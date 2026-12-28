@@ -15,6 +15,7 @@ import { articleSummary } from '../../../articles/schemas.mjs';
 import { SLUG_PATTERN } from '@blog/markdown/articles/rules.mjs';
 import { FileRepository } from '../files/file-repository.mjs';
 import { AnswerRendering } from './answer-rendering.mjs';
+import { noteLeave } from './note-tools.mjs';
 import { checkNoteWrite } from './note-write-check.mjs';
 import { conversationHandle } from './conversation-handle.mjs';
 import { createSettingsCapability } from '../capabilities/settings.mjs';
@@ -327,8 +328,8 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 		tell: retainnoteTell,
 		usage: aiUsage,
 		// 改装: the leave an agent asks for the RetainNote MCP's own mods tools, given (the RetainNote asks the author itself
-		// before a change, mods-capability.mjs): asked once, not twice.
-		leaveGiven: (_session, call, options, tool) => modsLeave(call, options, tool),
+		// before a change, mods-capability.mjs), and for its tools that write notes (note-tools.mjs): asked once, not twice.
+		leaveGiven: (_session, call, options, tool) => modsLeave(call, options, tool) ?? noteLeave(call, options, tool),
 		mcpServersOf: (_session, agent) => {
 			const { RETAINNOTE_URL: url, RETAINNOTE_NOTES_DIR: notes } = programEnv(null, null);
 			if (!url || agent.mcpDisabled || !profileOf(agent).supportsMcpServers) return [];
@@ -339,7 +340,7 @@ export function assembleAi({ projectRoot, blogRoot, settingsFile, testing, agent
 					{ name: 'RETAINNOTE_MCP_PANEL_READ_ONLY', value: '1' },
 					...(testing ? [{ name: 'RETAINNOTE_BLOG_DIR', value: blogRoot }] : []),
 					...(notes ? [{ name: 'RETAINNOTE_NOTES_DIR', value: notes }] : []),
-					// Its delegation tools (the only things it may change): which conversation it is of, and the token that
+					// Its delegation tools and those that write notes (each asked of the RetainNote first, note-tools.mjs): which conversation it is of, and the token that
 					// says so (delegation-access.mjs), good only while that conversation is at a turn that may delegate.
 					{ name: 'RETAINNOTE_CONVERSATION', value: _session.id },
 					{ name: 'RETAINNOTE_DELEGATION_TOKEN', value: delegationAccess.tokenOf(_session.id) },

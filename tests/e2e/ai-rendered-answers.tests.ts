@@ -322,7 +322,11 @@ export function renderedAnswerTests(): void {
 		await served(message(page, 'm39'));
 		await page.waitForTimeout(500);
 		expect(await page.evaluate(() => (window as { drawnHere?: boolean }).drawnHere)).toBe(false);
-		expect(requests.of(long).length).toBe(before);
+		// Rows passed on the way to its end are asked for one request at a time, so one of theirs may go out only now (a
+		// slow machine: GitHub's Mac). None of what is kept is asked for again, by its id or unasked.
+		const since = requests.of(long).slice(before);
+		const had = new Set([...requests.of(long).slice(0, before).flat(), ...Array.from({ length: 8 }, (_, at) => `m${32 + at}`)]);
+		expect(since.filter((batch) => !batch.length || batch.some((id) => had.has(id)))).toEqual([]);
 	});
 
 	for (const mode of ['server', 'streamdown']) {

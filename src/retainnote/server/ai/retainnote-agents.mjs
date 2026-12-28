@@ -39,7 +39,7 @@ export const CITE_RULE = '回答里说的内容取自作者的笔记时，在那
 export const TELL_RULE = '要主动告诉作者一件事时用 tell_author 工具（没有这个工具就在终端跑 `retainnote tell "一句话标题" --body "几行细节"`）：它放进 RetainNote 的「消息」，作者不在电脑前时发到作者的 QQ。只在这些时候用：作者让你做完或有结果时告诉他；一个长任务做完了、出错了或卡住要作者来定。普通的回答不要用，作者在看着对话。'; // i18n-ignore: for the AI
 
 const EDIT_RULE = [
-	'面板 MCP 的页面工具只读，缺少对应工具时用终端 retainnote 命令。查找用 retainnote search-pages --query "标题"，读取或写后核对用 retainnote read-page --slug 页面。', // i18n-ignore: for the AI
+	'读写笔记直接调用 RetainNote 的页面工具（search_pages、read_page、create_page、edit_page……），要不要先问作者由 RetainNote 决定；工具说作者没有同意时，不要改用命令再写。没有这些工具时才用终端 retainnote 命令：查找用 retainnote search-pages --query "标题"，读取或写后核对用 retainnote read-page --slug 页面。', // i18n-ignore: for the AI
 	'新建用 create_page（retainnote create-page --title "标题" --body "@body.md"）。已有页面正文为空时用 update_page（retainnote update-page --slug 页面 --body "@body.md"）填入正文。属性用 update_page 修改。', // i18n-ignore: for the AI
 	'已有正文的局部修改或续写，用同一次读取的原文，在一次 edit_page 调用里交出 edits 数组。只提供终端时，用 retainnote edit-page --slug 页面 --edits "@edits.json"。文件用 UTF-8，@路径要加引号。', // i18n-ignore: for the AI
 	'在某一节加内容、整块替换或删除，用 edit_blocks（retainnote edit-blocks --slug 页面 --edits "@edits.json"），在某节末尾插入只要写标题。把内容移到另一页用 move_blocks（retainnote move-blocks --slug 页面 --heading 标题 --to 另一页），不要两边各改一次。改 Markdown 表格的一格用 set_cell（retainnote set-cell）。块的编号用 read_page 加 blocks: true（--blocks true）读出。', // i18n-ignore: for the AI

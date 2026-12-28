@@ -1,6 +1,7 @@
 Unicode true
 RequestExecutionLevel user
-SetCompressor /SOLID zlib
+; Not /SOLID: that unpacks everything (about 1 GB) into %TEMP% first, and writes it all again into the folder.
+SetCompressor zlib
 SetDatablockOptimize off
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
@@ -43,6 +44,43 @@ LangString FileBusy ${LANG_ENGLISH} "Another program is using the installation f
 LangString FileBusy ${LANG_SIMPCHINESE} "安装文件被其他程序占用，请关闭占用文件的程序后点“重试”。"
 LangString NoAccess ${LANG_ENGLISH} "Cannot write to the installation folder. Check its permissions or read-only files, then click Retry."
 LangString NoAccess ${LANG_SIMPCHINESE} "无法写入安装目录。请检查文件夹权限和文件的只读属性后点“重试”。"
+
+LangString NoSpace ${LANG_ENGLISH} "Not enough space on drive $4. RetainNote needs $5 MB and only $6 MB is free.$\r$\n$\r$\nFree up some space, then click Retry."
+LangString NoSpace ${LANG_SIMPCHINESE} "磁盘 $4 空间不够：安装需要 $5 MB，现在只剩 $6 MB。$\r$\n$\r$\n请腾出空间后点“重试”。"
+
+; Room for the payload, before the running RetainNote is asked to close. NSIS itself only
+; fails halfway, saying a file could not be written. SPARE: the uninstaller, the file being replaced.
+!define SPARE 300
+!macro RequireSpace section
+spaceAgain:
+  ${GetRoot} "$INSTDIR" $4
+  SectionGetSize ${section} $5
+  IntOp $5 $5 / 1024
+  IntOp $5 $5 + ${SPARE}
+  ClearErrors
+  ${DriveSpace} "$4\" "/D=F /S=M" $6
+  ${If} ${Errors}
+    ; A drive that does not say: go on, as before.
+    Goto spaceReady
+  ${EndIf}
+  ${If} $6 < $5
+    ; An update writes over what is there: that much less is needed. Counted only now, being slow.
+    ClearErrors
+    ${GetSize} "$INSTDIR" "/S=0M" $7 $8 $9
+    ${IfNot} ${Errors}
+      IntOp $5 $5 - $7
+      ${If} $5 < ${SPARE}
+        StrCpy $5 ${SPARE}
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+  ${If} $6 < $5
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(NoSpace)" /SD IDCANCEL IDRETRY spaceAgain
+    SetErrorLevel 2
+    Abort
+  ${EndIf}
+spaceReady:
+!macroend
 
 ; Do not touch the payload until both executable files can be replaced.
 !macro RequireClosed operation
@@ -87,8 +125,9 @@ manualExit:
 ready:
 !macroend
 
-Section "RetainNote"
+Section "RetainNote" Payload
   SetShellVarContext current
+  !insertmacro RequireSpace ${Payload}
   !insertmacro RequireClosed install
   !include "${SCRIPTS}\install.nsh"
   SetOutPath "$INSTDIR"

@@ -1416,20 +1416,23 @@ export class AgentSession {
 	/**
 	 * Asks the author, as an agent's own leave is asked (the panel's 允许/拒绝 card), whether the host may do something
 	 * for its AI (a RetainNote MCP tool that changes the RetainNote itself: 改装); answered here only, not from another
-	 * device. Whether they allowed it, once.
+	 * device. Whether they allowed it: once, or `'always'`, by the choice of that name when one is given (`always`), what
+	 * that covers being the host's to keep.
 	 */
-	async askAuthor({ title, kind = 'edit' }, signal) {
+	async askAuthor({ title, kind = 'edit', always = '' }, signal) {
 		const answer = await this.#askLeave(
 			{
 				toolCall: { title, kind, status: 'pending', _meta: { retainnoteDesktopApproval: true } },
 				options: [
 					{ optionId: 'allow', name: t('允许这一次'), kind: 'allow_once' },
+					...(always ? [{ optionId: 'always', name: always, kind: 'allow_always' }] : []),
 					{ optionId: 'reject', name: t('不要'), kind: 'reject_once' },
 				],
 			},
 			signal,
 		);
-		return answer?.outcome?.outcome === 'selected' && answer.outcome.optionId === 'allow';
+		const chosen = answer?.outcome?.outcome === 'selected' ? answer.outcome.optionId : null;
+		return chosen === 'always' ? 'always' : chosen === 'allow';
 	}
 
 	/** Kettu src/agent-host/sessions.ts, adapted to the two queues and service-specific restarts.

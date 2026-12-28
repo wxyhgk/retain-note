@@ -11,6 +11,7 @@ import { conversationRoutes } from './conversations.mjs';
 import { digestRoutes } from './digest.mjs';
 import { libraryRoutes } from './library.mjs';
 import { memoryRoutes } from './memory.mjs';
+import { noteToolRoutes } from './note-tools.mjs';
 import { notifyRoutes } from './notify.mjs';
 import { qqRoutes } from './qq.mjs';
 import { reachRoutes } from './reach.mjs';
@@ -28,6 +29,7 @@ export function aiSideRoutes(api, retainnote) {
 	const { inline } = conversationRoutes(api, retainnote);
 	agentDelegationRoutes(api, retainnote);
 	chatModelSetupRoutes(api, retainnote);
+	noteToolRoutes(api, retainnote);
 	chatFileRoutes(api, retainnote);
 	welcomeRoutes(api, retainnote, inline);
 	cheapModelRoutes(api, retainnote, inline);
